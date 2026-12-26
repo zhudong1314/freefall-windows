@@ -754,9 +754,15 @@ def coordinate_space(provider, override: str | None = None) -> str:
 def model_space(model: str) -> str:
     """Convention by model id, for adapters that serve many vendors' models."""
     model = model.lower()
-    # Qwen3-VL, Qwen3.5 and Holo3 (H Company's Qwen3.5 fine-tune, e.g.
-    # holo-3.1) point on a 0-1000 grid. Qwen2.5-VL uses pixels.
-    name = model.rsplit("/", 1)[-1]
-    if re.match(r"(?:qwen3-vl|qwen3\.5|holo-?3(?:\.\d+)?)(?:$|[:-])", name):
+    # Qwen3-VL, Qwen3.5 and later, and Holo3 (H Company's Qwen3.5 fine-tune,
+    # e.g. holo-3.1) point on a 0-1000 grid. Qwen2.5-VL uses pixels. A local
+    # server (llama.cpp, LocModel) names the model by the file it serves, so
+    # the id can be a Windows path and the family can carry a minor version.
+    name = re.split(r"[/\\]", model)[-1]
+    family = r"(?:qwen3-vl|qwen(?:3\.[5-9]|[4-9])|holo-?3(?:\.\d+)?)"
+    # A directory can carry the family while the file name does not, but only a
+    # separator may follow it: qwen3.5 is a family, qwen3.50 is a pixel one.
+    in_path = re.search(r"(?:^|[/\\])qwen(?:3\.[5-9]|[4-9])(?=$|[:-]|[/\\])", model)
+    if re.match(family + r"(?:$|[:-])", name) or in_path:
         return NORM1000
     return NORM1000 if "gemini" in model else PIXELS

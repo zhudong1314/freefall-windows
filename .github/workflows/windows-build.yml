@@ -64,7 +64,7 @@ jobs:
           python -c "import freefall; print(freefall.__file__)"
 
       - name: pytest
-        run: python -m pytest -p no:cacheprovider
+        run: python -m pytest -p no:cacheprovider -rs
 
   rust-tests:
     name: rust-tests
