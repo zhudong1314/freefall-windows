@@ -1,20 +1,23 @@
-# Windows 构建与测试。手动触发（Actions > Windows Build > Run workflow）。
-# 本仓库的开发容器是 Linux，Windows 产物只能在这里出。
-# 三个 job：brain-tests（Python 大脑单测）、rust-tests（freefall-windows 单测）、
-# build（MSI + 便携 zip + SHA256SUMS + 30 秒冒烟 + 可选 NSIS exe）。
-# 只读 token、无 secret、action 按 commit SHA 钉死。
+# Windows build and tests. Manual runs only (Actions > Windows Build > Run
+# workflow). The development container is Linux, so Windows artifacts can only
+# come from here.
+# Three jobs: brain-tests (Python unit tests), rust-tests (the freefall-windows
+# crate), build (MSI, portable zip, SHA256SUMS, a 30 s smoke handshake, and
+# optionally the NSIS installer exe).
+# Plain ASCII on purpose: scripts/ci/gate.py reads these files with the default
+# encoding, which is cp1252 on Windows.
 name: Windows Build
 
 on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "brain-only = 只跑大脑单测；tests-only = 单测两个都跑；all = 再加打包"
+        description: "brain-only: Python tests only; tests-only: both test jobs; all: add packaging"
         type: choice
         options: ["brain-only", "tests-only", "all"]
         default: "tests-only"
       build_exe:
-        description: "scope=all 时，是否同时构建 Tauri NSIS 安装包 exe（慢，10-30 分钟）"
+        description: "With scope=all, also build the Tauri NSIS installer exe (slow, 10-30 min)"
         type: boolean
         default: true
 
@@ -29,7 +32,7 @@ env:
   RUST_TOOLCHAIN: "1.98.1"
   CARGO_TERM_COLOR: never
   PYTHONDONTWRITEBYTECODE: "1"
-  # 不设 CARGO_TARGET_DIR：build-msi.ps1 硬编码 clients\target\release。
+  # No CARGO_TARGET_DIR: build-msi.ps1 copies from clients\target\release.
 
 jobs:
   brain-tests:
@@ -58,7 +61,7 @@ jobs:
       - name: Versions
         run: |
           python -VV
-          python -c "import freefall, sys; print(freefall.__file__)"
+          python -c "import freefall; print(freefall.__file__)"
 
       - name: pytest
         run: python -m pytest -p no:cacheprovider
@@ -98,8 +101,8 @@ jobs:
       - name: Brain for the in-process client tests
         run: python -m pip install --disable-pip-version-check -e ".[dev]"
 
-      # 该 crate 只有 [[bin]]、没有 [lib]，所以不能用 `-p freefall-windows --lib`。
-      # cargo 工作区根在 clients/，必须给 --manifest-path。
+      # The crate has [[bin]] targets only, no [lib], so `--lib` would fail.
+      # The cargo workspace root is clients/, hence --manifest-path.
       - name: cargo test -p freefall-windows
         env:
           FREEFALL_PYTHON: ${{ env.pythonLocation }}\python.exe
@@ -136,12 +139,14 @@ jobs:
           key: cargo-build-${{ runner.os }}-${{ hashFiles('clients/Cargo.lock') }}
           restore-keys: cargo-build-${{ runner.os }}-
 
-      # stage = bin/freefall-windows.exe + brain/(embeddable Python 3.13.17 + 哈希锁 wheels + 本仓库大脑)
+      # stage = bin/freefall-windows.exe + brain/ (embeddable Python 3.13.17,
+      # hash-locked wheels, this checkout's brain)
       - name: Build the MSI
         shell: pwsh
         run: clients/windows/packaging/build-msi.ps1 -HostPython python
 
-      # 验收 1「安装包装上不报错」的机器证据：装上、检查用户看得见的东西、再卸掉。
+      # Machine evidence for acceptance 1: install it, check what a user sees,
+      # remove it again.
       - name: Install, check and remove the MSI
         shell: pwsh
         run: |
@@ -149,7 +154,7 @@ jobs:
           if ($msi.Count -ne 1) { throw "expected one built MSI, found $($msi.Count)" }
           clients/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName
 
-      # 验收 2「便携版解压即用」的物料：把 stage 树原样压进一个顶层文件夹。
+      # Acceptance 2 material: the stage tree as-is, inside one top folder.
       - name: Portable zip and SHA256SUMS
         shell: pwsh
         run: |
@@ -175,8 +180,8 @@ jobs:
           Get-ChildItem dist | Select-Object Name, Length
           Get-Content dist\SHA256SUMS.txt
 
-      # 冒烟：起内置大脑，再用客户端 --fake 握手（不装钩子、不抓屏）。
-      # 30 秒内应答则退出 0；这是仓库自己的存活握手，比「进程还活着」可信。
+      # Smoke: start the bundled brain, then handshake with the client's --fake
+      # (no input hooks, no screen capture). Exit 0 means the brain answered.
       - name: Smoke launch (30 s)
         shell: pwsh
         run: |
@@ -218,7 +223,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          # build.ps1 自己找 Python 3.13 的方式在 runner 上不可靠，直接给路径。
+          # build.ps1's own Python 3.13 lookup is unreliable on the runner.
           $hostPython = (Get-Command python).Source
           & "$PWD\build.cmd" -HostPython $hostPython
           if ($LASTEXITCODE -ne 0) { throw "build.cmd failed" }

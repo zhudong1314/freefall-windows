@@ -59,6 +59,7 @@ Windows 代理 + Tauri 桌面界面 + Python 大脑，全部集在一个仓库�
 7. **YAML 校验**：PyYAML 会把顶层键 `on` 解析成 `True`，看到 `True:` 不是错误。
 8. 产物**未签名**：Windows Smart App Control 会按「声誉」判断未签名 exe，可能拦截。签名不在 W0–W2 范围。
 9. 首次构建慢（拉 embeddable Python + 哈希锁 wheels + `tauri-cli` 编译）。
+10. **workflow 文件必须是纯 ASCII**：`scripts/ci/gate.py:132` 用 `path.read_text()` 无编码参数读 `.github/workflows/*.yml`，Windows 默认 cp1252，中文注释会让 `test_ci_gate.py` 抛 `UnicodeDecodeError`（Linux 上是 UTF-8，所以本地不复现）。改 workflow 后请用 `LC_ALL=C PYTHONUTF8=0 pytest tests/test_ci_gate.py` 自测。Markdown 文档不受影响。
 
 ## 6. 许可证约束（商用红线）
 
