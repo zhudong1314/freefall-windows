@@ -108,6 +108,21 @@ jobs:
           FREEFALL_PYTHON: ${{ env.pythonLocation }}\python.exe
         run: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-windows
 
+      # The whole workspace, every target, warnings are errors: the same gate
+      # as `make check-windows`. Catches the crates the test above never builds.
+      - name: cargo check --workspace --all-targets
+        run: |
+          export RUSTFLAGS="-D warnings"
+          cargo check --locked --manifest-path clients/Cargo.toml --workspace --all-targets --target x86_64-pc-windows-msvc
+
+      # The Tauri desktop layer is its own workspace with its own lock file, so
+      # no --locked here. It cannot be checked on Linux (build.rs needs llvm-rc),
+      # which is why this step only ever runs here.
+      - name: cargo check -p freefall-desktop (Tauri layer)
+        run: |
+          cargo check --manifest-path clients/windows-app/src-tauri/Cargo.toml \
+            --target x86_64-pc-windows-msvc
+
   build:
     name: build
     if: ${{ inputs.scope == 'all' }}

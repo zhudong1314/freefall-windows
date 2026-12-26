@@ -3,6 +3,11 @@
 fork of `lingdujieshuo/freefall-windows`（MIT）。上游大脑仓库：`walidboulanouar/freefall`（MIT）。
 Windows 代理 + Tauri 桌面界面 + Python 大脑，全部集在一个仓库里。
 
+**仓库关系（别误判成真 fork）**：`lingdujieshuo/freefall-windows` = `freefall` **0.2.0 快照 + 自有 Tauri 层**，
+与 `walidboulanouar/freefall` **无共同祖先**（`git merge-base` 为空，基线提交 `4ddb9ab`）。
+所以同步上游**不能用 `git merge`**，要用三方 apply：见 `docs/handoff/W1.md`。
+W1 之后本仓库的 Rust/Python 主体 = base **0.3.1**（`a85dec9`），界面层增量已回填。
+
 ## 1. 环境事实
 
 - 开发容器是 **Linux，没有 Windows**：不能构建、不能运行、不能测试任何 Windows 产物。

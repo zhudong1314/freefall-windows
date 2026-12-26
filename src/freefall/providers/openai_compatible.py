@@ -28,6 +28,13 @@ OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
 LOCAL_THINK_OFF = {"chat_template_kwargs": {"enable_thinking": False}}
 
 
+def _requires_unit_temperature(model: str) -> bool:
+    # Moonshot's Kimi models (kimi-k2.5 and later, also as moonshotai/kimi-*
+    # on OpenRouter) answer HTTP 400 "only 1 is allowed" to any other value.
+    leaf = model.rsplit("/", 1)[-1].lower()
+    return leaf.startswith("kimi-")
+
+
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
     out: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
     if images:
@@ -43,7 +50,7 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
         "messages": out,
         "stream": True,
         "max_tokens": max_tokens,
-        "temperature": 0.2,
+        "temperature": 1 if _requires_unit_temperature(model) else 0.2,
         "stream_options": {"include_usage": True},
     }
 
@@ -114,6 +121,7 @@ class OpenAICompatibleProvider:
             payload=self.payload(messages, images, max_tokens),
             timing=self.timing,
             base_url=self.base_url,
+            model_spec=self.name,
         ):
             if "error" in ev:
                 err = ev["error"]
@@ -124,6 +132,8 @@ class OpenAICompatibleProvider:
                 if text:
                     self.timing.mark_token()
                     yield text
+                if choice.get("finish_reason") == "length":
+                    self.timing.truncated = True
             usage = ev.get("usage")
             if usage:
                 self.timing.input_tokens = usage.get("prompt_tokens")

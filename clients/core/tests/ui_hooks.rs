@@ -41,7 +41,7 @@ fn session(mode: Mode, owner: bool) -> (Client<MemTransport>, MemTransport, Valu
     let mut cfg = ClientConfig::new("freefall-windows/0.2");
     cfg.mode = mode;
     if owner {
-        cfg.owner = Some(("n".repeat(48), "p".repeat(64)));
+        cfg.owner_token = Some("t".repeat(64));
     }
     say(&mut brain, "session.created", json!({"session": "s_1", "brain": "freefall/0.2"}));
     let mut c = Client::new(cfg, client_end, backends);
@@ -54,8 +54,12 @@ fn session(mode: Mode, owner: bool) -> (Client<MemTransport>, MemTransport, Valu
 #[test]
 fn the_owner_proof_goes_in_session_create_only_when_set() {
     let (_, _, create) = session(Mode::DryRun, true);
-    assert_eq!(create["owner_nonce"], json!("n".repeat(48)));
-    assert_eq!(create["owner_proof"], json!("p".repeat(64)));
+    // The client picks the nonce and proves the token: both go on the wire.
+    let nonce = create["owner_nonce"].as_str().expect("a nonce");
+    let proof = create["owner_proof"].as_str().expect("a proof");
+    assert_eq!(nonce.len(), 32, "a fresh 16-byte hex nonce");
+    assert_eq!(proof.len(), 64, "HMAC-SHA256 in hex");
+    assert_ne!(proof, "t".repeat(64));
     let (_, _, create) = session(Mode::DryRun, false);
     assert!(create.get("owner_nonce").is_none() && create.get("owner_proof").is_none());
 }

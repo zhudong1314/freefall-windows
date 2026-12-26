@@ -243,7 +243,7 @@ fn run_task(
     let mut cfg = ClientConfig::new(crate::CLIENT_NAME);
     cfg.mode = opts.mode;
     cfg.drive_consent = opts.drive_consent && opts.mode == Mode::Drive;
-    cfg.owner = opts.owner_token.as_deref().map(owner::session_proof);
+    cfg.owner_token = opts.owner_token.clone();
     let scope_text = match (&opts.private, prepared.binding) {
         (Some(name), Some(binding)) => {
             cfg.scope = CaptureScope::Private {
@@ -312,7 +312,7 @@ fn run_task(
             return Ok("已停止".into());
         }
         let stepwise = match choice {
-            Approval::Allow if cfg.owner.is_some() => false,
+            Approval::Allow if cfg.owner_token.is_some() => false,
             Approval::Allow | Approval::Stepwise => true,
             Approval::Deny => return Ok("本次任务未授权或已超时，未执行操作".into()),
         };
