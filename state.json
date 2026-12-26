@@ -1,11 +1,46 @@
 {
   "stage": "W0",
+  "stage_status": "done",
   "branch": "w0-setup",
-  "artifacts": [],
+  "commit": "59e7b12",
+  "artifacts": [
+    {
+      "kind": "ci_run",
+      "workflow": "Windows Build",
+      "run_id": 51915003638,
+      "scope": "brain-only",
+      "conclusion": "success",
+      "detail": "4313 passed, 91 skipped in 487.80s",
+      "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51915003638"
+    },
+    {
+      "kind": "ci_run",
+      "workflow": "Windows Build",
+      "run_id": 51914124402,
+      "scope": "brain-only",
+      "conclusion": "failure",
+      "detail": "1 failed (test_ci_gate: workflow file decoded as cp1252); fixed by 59e7b12",
+      "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51914124402"
+    },
+    {
+      "kind": "branch",
+      "name": "w0-setup",
+      "sha": "59e7b12",
+      "pushed": true
+    },
+    {
+      "kind": "branch",
+      "name": "main",
+      "sha": "59e7b12",
+      "pushed": true,
+      "note": "same commit as w0-setup; needed for workflow_dispatch registration"
+    }
+  ],
   "open_issues": [
-    "fork zhudong1314/freefall-windows 不存在，等待用户手动 Fork",
     "中文 ASR 现状为 onnx-asr(parakeet:v3/canary)，不含中文；W3 换 SenseVoice + sherpa-onnx",
     "版本号不一致：tauri.conf.json 0.2.8 / pyproject.toml 0.2.0 / build-msi.ps1 -Version 0.2.0",
+    "rust-tests 与 build 两个 job 从未实跑（W0 只跑 scope=brain-only）",
     "cargo test -p freefall-windows --lib 不成立（该 crate 无 lib target），改用 --manifest-path clients/Cargo.toml"
-  ]
+  ],
+  "next": "W1: merge base/main into the UI repo until cargo check --target x86_64-pc-windows-msvc passes"
 }
