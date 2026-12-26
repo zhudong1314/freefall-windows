@@ -1,46 +1,75 @@
 {
-  "stage": "W0",
-  "stage_status": "done",
-  "branch": "w0-setup",
-  "commit": "59e7b12",
-  "artifacts": [
+ "stage": "W2",
+ "stage_status": "done",
+ "branch": "w1-sync",
+ "commit": "54ce2f5",
+ "repo": "github.com/zhudong1314/freefall-windows",
+ "artifacts": [
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 51928138017,
+   "scope": "all",
+   "commit": "54ce2f5",
+   "conclusion": "success",
+   "detail": "brain-tests 9075 passed / 146 skipped / 0 failed (15m48s); rust-tests: cargo test 124 passed + full workspace check + Tauri crate check; build: NSIS 60.99 MiB, portable zip, SHA256SUMS, smoke alive=True stderr empty",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51928138017"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 51926030271,
+   "scope": "all",
+   "commit": "a0c2a8f",
+   "conclusion": "failure",
+   "detail": "brain-tests and rust-tests green; build failed in the assemble step (looked for Freefall.exe, the binary is freefall-desktop.exe). Fixed in 54ce2f5.",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51926030271"
+  },
+  {
+   "kind": "release",
+   "tag": "w2-0.3.1",
+   "prerelease": true,
+   "signed": false,
+   "url": "https://github.com/zhudong1314/freefall-windows/releases/tag/w2-0.3.1",
+   "files": [
     {
-      "kind": "ci_run",
-      "workflow": "Windows Build",
-      "run_id": 51915003638,
-      "scope": "brain-only",
-      "conclusion": "success",
-      "detail": "4313 passed, 91 skipped in 487.80s",
-      "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51915003638"
+     "name": "Freefall-Windows-0.3.1-setup.exe",
+     "bytes": 63949811,
+     "sha256": "8c416411d4bcbbe50150eb345a6d728c32e06afa40a6d0ab0d7c86bd9d7a7c17"
     },
     {
-      "kind": "ci_run",
-      "workflow": "Windows Build",
-      "run_id": 51914124402,
-      "scope": "brain-only",
-      "conclusion": "failure",
-      "detail": "1 failed (test_ci_gate: workflow file decoded as cp1252); fixed by 59e7b12",
-      "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/51914124402"
-    },
-    {
-      "kind": "branch",
-      "name": "w0-setup",
-      "sha": "59e7b12",
-      "pushed": true
-    },
-    {
-      "kind": "branch",
-      "name": "main",
-      "sha": "59e7b12",
-      "pushed": true,
-      "note": "same commit as w0-setup; needed for workflow_dispatch registration"
+     "name": "Freefall-Windows-0.3.1-portable.zip",
+     "bytes": 99093334,
+     "sha256": "771220123839cd2b9788d2df5d90889fd799371862b4428635d4413de6288130"
     }
-  ],
-  "open_issues": [
-    "中文 ASR 现状为 onnx-asr(parakeet:v3/canary)，不含中文；W3 换 SenseVoice + sherpa-onnx",
-    "版本号不一致：tauri.conf.json 0.2.8 / pyproject.toml 0.2.0 / build-msi.ps1 -Version 0.2.0",
-    "rust-tests 与 build 两个 job 从未实跑（W0 只跑 scope=brain-only）",
-    "cargo test -p freefall-windows --lib 不成立（该 crate 无 lib target），改用 --manifest-path clients/Cargo.toml"
-  ],
-  "next": "W1: merge base/main into the UI repo until cargo check --target x86_64-pc-windows-msvc passes"
+   ]
+  },
+  {
+   "kind": "branch",
+   "name": "w1-sync",
+   "sha": "54ce2f5",
+   "pushed": true
+  },
+  {
+   "kind": "doc",
+   "path": "docs/handoff/W2.md",
+   "note": "packaging audit: why the Tauri chain, artifact names, smoke design"
+  },
+  {
+   "kind": "doc",
+   "path": "docs/handoff/W3-input.md",
+   "note": "146 skip reasons grouped: platform 78, Windows gaps 23, snapshot docs 16, env 3"
+  }
+ ],
+ "open_issues": [
+  "Nothing about tray/overlay/microphone/Chinese ASR/click accuracy/Esc/30-minute stability has been verified on real hardware; CI has no desktop.",
+  "The speech stack never runs in CI: local-stt (onnx-asr, numpy) is not installed, so Chinese recognition has zero automated evidence. Install it in CI in W3 or accept real-hardware-only proof.",
+  "Windows supply chain: the credential folder's POSIX permission check is skipped on Windows (3 tests) and no ACL equivalent exists; the ChatGPT plan provider calls os.getuid and cannot run on Windows (4 tests, upstream issue #63).",
+  "Codex has no trusted implementation on Windows (14 tests skipped). Decide whether the MVP needs it; if not, list it as unsupported.",
+  "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
+  "local_speech.py ships parakeet:v3 and canary:180m-flash, neither of which covers Chinese; SenseVoice + sherpa-onnx is a capability to add, not a runtime swap.",
+  "build-msi.ps1 keeps its old -Version default (not part of the delivery)."
+ ],
+ "next_stage": "W3",
+ "next_step": "User installs the w2-0.3.1 setup exe and the portable zip on Windows and reports acceptance 1/2/3; in parallel make CI install local-stt so the speech stack runs, add the Windows ACL check for the credential folder, and decide whether the ChatGPT plan provider is greyed out or fixed on Windows."
 }
