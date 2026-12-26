@@ -144,113 +144,99 @@ jobs:
           rustup default "$RUST_TOOLCHAIN"
           cargo --version
 
-      - name: Cache cargo registry and client build
+      - name: Cache cargo registry
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            clients/target
-          key: cargo-build-${{ runner.os }}-${{ hashFiles('clients/Cargo.lock') }}
-          restore-keys: cargo-build-${{ runner.os }}-
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('clients/Cargo.lock', 'clients/windows-app/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-registry-${{ runner.os }}-
 
-      # stage = bin/freefall-windows.exe + brain/ (embeddable Python 3.13.17,
-      # hash-locked wheels, this checkout's brain)
-      - name: Build the MSI
-        shell: pwsh
-        run: clients/windows/packaging/build-msi.ps1 -HostPython python
-
-      # Machine evidence for acceptance 1: install it, check what a user sees,
-      # remove it again.
-      - name: Install, check and remove the MSI
-        shell: pwsh
-        run: |
-          $msi = @(Get-ChildItem clients/windows/packaging/out -Filter "Freefall-*-x64.msi")
-          if ($msi.Count -ne 1) { throw "expected one built MSI, found $($msi.Count)" }
-          clients/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName
-
-      # Acceptance 2 material: the stage tree as-is, inside one top folder.
-      - name: Portable zip and SHA256SUMS
+      # build.cmd -> build.ps1: stages brain\ (embeddable Python 3.13.17 and
+      # hash-locked wheels, then this checkout's brain), installs tauri-cli if
+      # missing and runs `cargo tauri build`. It sets CARGO_TARGET_DIR to
+      # C:\ff-target for a short link path, so the outputs are there and not
+      # under src-tauri\target.
+      - name: Build the app and the setup exe
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $out = "clients/windows/packaging/out"
-          $stage = Join-Path $out "stage"
-          $msi = @(Get-ChildItem $out -Filter "Freefall-*-x64.msi")
-          if ($msi.Count -ne 1) { throw "expected one built MSI, found $($msi.Count)" }
-          $version = $msi[0].BaseName -replace '^Freefall-', '' -replace '-x64$', ''
+          $hostPython = (Get-Command python).Source
+          & "$PWD\build.cmd" -HostPython $hostPython
+          if ($LASTEXITCODE -ne 0) { throw "build.cmd failed" }
 
-          $portable = Join-Path $out "portable\Freefall-$version"
+      - name: Assemble dist (setup exe, portable zip)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "clients/windows-app/src-tauri"
+          $v = (Get-Content "$app/tauri.conf.json" -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          $name = "Freefall-Windows-$v"
+          $target = "C:\ff-target"
+          $setup = Join-Path $target "release\bundle\nsis\Freefall_${v}_x64-setup.exe"
+          $exe = Join-Path $target "release\Freefall.exe"
+          foreach ($f in @($setup, $exe, "$app\brain\python\python.exe")) {
+            if (-not (Test-Path -LiteralPath $f)) { throw "missing build output: $f" }
+          }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Copy-Item -LiteralPath $setup -Destination "dist\$name-setup.exe" -Force
+
+          $portable = "dist\$name"
           if (Test-Path -LiteralPath $portable) { Remove-Item -LiteralPath $portable -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path $portable, "dist" | Out-Null
-          Copy-Item -Path (Join-Path $stage "*") -Destination $portable -Recurse -Force
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          Copy-Item -LiteralPath $exe -Destination $portable
+          Copy-Item -LiteralPath "$app\brain" -Destination $portable -Recurse -Force
+          @(
+            "$name portable",
+            "",
+            "Unpack anywhere and run Freefall.exe. The brain folder next to it is",
+            "the bundled brain. Needs WebView2, which Windows 10 and 11 already",
+            "have. Nothing is installed: to remove it, delete this folder."
+          ) | Set-Content -LiteralPath "$portable\README.txt" -Encoding ascii
+          Compress-Archive -LiteralPath $portable -DestinationPath "dist\$name-portable.zip" -CompressionLevel Optimal
+          Get-ChildItem dist | Select-Object Name, Length
 
-          Copy-Item -LiteralPath $msi[0].FullName -Destination "dist"
-          Compress-Archive -LiteralPath $portable -DestinationPath "dist\Freefall-$version-windows-x64-portable.zip" -CompressionLevel Optimal
-
-          $lines = Get-ChildItem dist -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
+      - name: SHA256SUMS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $lines = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower(), $_.Name
           }
-          Set-Content -LiteralPath "dist\SHA256SUMS.txt" -Value $lines -Encoding ascii
-          Get-ChildItem dist | Select-Object Name, Length
-          Get-Content dist\SHA256SUMS.txt
+          Set-Content -LiteralPath "dist\SHA256SUMS" -Value $lines -Encoding ascii
+          Get-Content dist\SHA256SUMS
 
-      # Smoke: start the bundled brain, then handshake with the client's --fake
-      # (no input hooks, no screen capture). Exit 0 means the brain answered.
+      # Acceptance 3 material: the app stays up for 30 s. Its own stderr and
+      # its data folder go into the artifacts either way.
       - name: Smoke launch (30 s)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $stage = "clients/windows/packaging/out/stage"
-          $brainPy = Join-Path $stage "brain\python\python.exe"
-          $client = Join-Path $stage "bin\freefall-windows.exe"
           New-Item -ItemType Directory -Force -Path "logs" | Out-Null
-
-          $brain = Start-Process -FilePath $brainPy `
-            -ArgumentList "-I", "-B", "-m", "freefall.cli", "serve" `
-            -PassThru -WindowStyle Hidden `
-            -RedirectStandardOutput "logs\brain-stdout.log" -RedirectStandardError "logs\brain-stderr.log"
-
-          $ready = $false
-          try {
-            $deadline = (Get-Date).AddSeconds(30)
-            while ((Get-Date) -lt $deadline) {
-              Start-Sleep -Seconds 1
-              if ($brain.HasExited) { break }
-              & $client --fake *> "logs\client-fake.log"
-              if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            }
-            $alive = -not $brain.HasExited
-            Write-Host "brain answered: $ready; brain still running: $alive"
-            if (-not $ready) {
-              Write-Host "=== brain stderr ==="; Get-Content "logs\brain-stderr.log" -ErrorAction SilentlyContinue
-              Write-Host "=== brain stdout ==="; Get-Content "logs\brain-stdout.log" -ErrorAction SilentlyContinue
-              Write-Host "=== client ==="; Get-Content "logs\client-fake.log" -ErrorAction SilentlyContinue
-              throw "the staged brain did not answer 'freefall-windows --fake' within 30 s"
-            }
-            if (-not $alive) { throw "the staged brain exited after answering" }
-          } finally {
-            if (-not $brain.HasExited) { Stop-Process -Id $brain.Id -Force }
+          $exe = @(Get-ChildItem dist -Recurse -Filter "Freefall.exe" | Select-Object -First 1)
+          if ($exe.Count -eq 0) { throw "no Freefall.exe in dist" }
+          $app = Start-Process -FilePath $exe[0].FullName -PassThru `
+            -RedirectStandardOutput "logs\app-stdout.log" -RedirectStandardError "logs\app-stderr.log"
+          $alive = $true
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 1
+            if ($app.HasExited) { $alive = $false; break }
           }
-
-      - name: Build the NSIS installer exe
-        if: ${{ inputs.build_exe }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          # build.ps1's own Python 3.13 lookup is unreliable on the runner.
-          $hostPython = (Get-Command python).Source
-          & "$PWD\build.cmd" -HostPython $hostPython
-          if ($LASTEXITCODE -ne 0) { throw "build.cmd failed" }
-          $exe = @(Get-ChildItem "clients/windows-app/src-tauri/target/release/bundle/nsis" -Filter "*.exe" -ErrorAction SilentlyContinue)
-          if ($exe.Count -eq 0) { throw "no NSIS exe under src-tauri/target/release/bundle/nsis" }
-          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-          $exe | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "dist"; $_.Name }
-          $lines = Get-ChildItem dist -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
-            "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower(), $_.Name
+          if ($app.HasExited) { Write-Host "exit code: $($app.ExitCode)" } else { Write-Host "still running after 30 s" }
+          Write-Host "alive=$alive"
+          $data = Join-Path $env:APPDATA "com.freefall.windows"
+          if (Test-Path -LiteralPath $data) {
+            Write-Host "=== data folder ($data) ==="
+            Get-ChildItem -LiteralPath $data -Recurse -ErrorAction SilentlyContinue | Select-Object FullName, Length
+            Get-ChildItem -LiteralPath $data -Recurse -Filter "*.log" -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host "=== tail of $($_.FullName) ==="; Get-Content -LiteralPath $_.FullName -Tail 60 }
           }
-          Set-Content -LiteralPath "dist\SHA256SUMS.txt" -Value $lines -Encoding ascii
-          Get-Content dist\SHA256SUMS.txt
+          Write-Host "=== app stderr ==="; Get-Content "logs\app-stderr.log" -ErrorAction SilentlyContinue
+          Write-Host "=== app stdout ==="; Get-Content "logs\app-stdout.log" -ErrorAction SilentlyContinue
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          if (-not $alive) { throw "the app exited within 30 s" }
 
       - name: Upload artifacts
         if: always()
