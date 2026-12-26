@@ -175,8 +175,12 @@ jobs:
           $name = "Freefall-Windows-$v"
           $target = "C:\ff-target"
           $setup = Join-Path $target "release\bundle\nsis\Freefall_${v}_x64-setup.exe"
-          $exe = Join-Path $target "release\Freefall.exe"
-          foreach ($f in @($setup, $exe, "$app\brain\python\python.exe")) {
+          # tauri keeps the cargo binary name (freefall-desktop.exe); productName
+          # only names the bundle. Take the single exe the build left in release.
+          $exe = @(Get-ChildItem (Join-Path $target "release") -Filter "*.exe" -File)
+          if ($exe.Count -ne 1) { throw "expected one app exe in release; found $($exe.Count): $($exe.Name -join ', ')" }
+          $exeFile = $exe[0]
+          foreach ($f in @($setup, "$app\brain\python\python.exe")) {
             if (-not (Test-Path -LiteralPath $f)) { throw "missing build output: $f" }
           }
           New-Item -ItemType Directory -Force -Path "dist" | Out-Null
@@ -185,16 +189,17 @@ jobs:
           $portable = "dist\$name"
           if (Test-Path -LiteralPath $portable) { Remove-Item -LiteralPath $portable -Recurse -Force }
           New-Item -ItemType Directory -Force -Path $portable | Out-Null
-          Copy-Item -LiteralPath $exe -Destination $portable
+          Copy-Item -LiteralPath $exeFile.FullName -Destination $portable
           Copy-Item -LiteralPath "$app\brain" -Destination $portable -Recurse -Force
           @(
             "$name portable",
             "",
-            "Unpack anywhere and run Freefall.exe. The brain folder next to it is",
-            "the bundled brain. Needs WebView2, which Windows 10 and 11 already",
-            "have. Nothing is installed: to remove it, delete this folder."
+            "Unpack anywhere and run $($exeFile.Name). The brain folder next to",
+            "it is the bundled brain. Needs WebView2, which Windows 10 and 11",
+            "already have. Nothing is installed: to remove it, delete this folder."
           ) | Set-Content -LiteralPath "$portable\README.txt" -Encoding ascii
           Compress-Archive -LiteralPath $portable -DestinationPath "dist\$name-portable.zip" -CompressionLevel Optimal
+          "PORTABLE_EXE=$portable\$($exeFile.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
           Get-ChildItem dist | Select-Object Name, Length
 
       - name: SHA256SUMS
@@ -214,9 +219,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path "logs" | Out-Null
-          $exe = @(Get-ChildItem dist -Recurse -Filter "Freefall.exe" | Select-Object -First 1)
-          if ($exe.Count -eq 0) { throw "no Freefall.exe in dist" }
-          $app = Start-Process -FilePath $exe[0].FullName -PassThru `
+          if (-not $env:PORTABLE_EXE) { throw "PORTABLE_EXE is not set" }
+          if (-not (Test-Path -LiteralPath $env:PORTABLE_EXE)) { throw "no app exe at $env:PORTABLE_EXE" }
+          $app = Start-Process -FilePath $env:PORTABLE_EXE -PassThru `
             -RedirectStandardOutput "logs\app-stdout.log" -RedirectStandardError "logs\app-stderr.log"
           $alive = $true
           $deadline = (Get-Date).AddSeconds(30)

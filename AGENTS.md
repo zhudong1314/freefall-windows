@@ -39,23 +39,27 @@ W1 之后本仓库的 Rust/Python 主体 = base **0.3.1**（`a85dec9`），界�
 
 ## 4. 产物路径
 
+**产品是托盘应用**，走 Tauri 链路（`build.cmd` → `clients/windows-app/scripts/build.ps1`）。
+base 的 MSI 链路（`clients/windows/packaging/build-msi.ps1`）打的是命令行代理，不是本产品，W2 起不再用。
+
 | 产物 | 路径 |
 |---|---|
-| MSI | `clients/windows/packaging/out/Freefall-<ver>-x64.msi` |
-| 便携树（zip 的来源） | `clients/windows/packaging/out/stage/`（`bin/`、`brain/`、`freefall.cmd`、`freefall-brain.cmd`、`LICENSE.txt`） |
-| 便携 zip | `dist/Freefall-<ver>-windows-x64-portable.zip`（CI 生成） |
-| NSIS exe | `clients/windows-app/src-tauri/target/release/bundle/nsis/*.exe` |
-| 校验和 | `dist/SHA256SUMS.txt` |
+| **安装包（产品）** | CI `dist/Freefall-Windows-0.3.1-setup.exe`（源：`C:\ff-target\release\bundle\nsis\Freefall_<ver>_x64-setup.exe`） |
+| **便携 zip（产品）** | CI `dist/Freefall-Windows-0.3.1-portable.zip`（`freefall-desktop.exe` + `brain\` + `README.txt`） |
+| 应用二进制 | `C:\ff-target\release\freefall-desktop.exe`（**不是** `Freefall.exe`：productName 只命名 bundle） |
+| 校验和 | CI `dist/SHA256SUMS` |
+| （旧）MSI | `clients/windows/packaging/out/Freefall-<ver>-x64.msi` —— 只作参考，不是交付物 |
 
 ## 5. 已知坑（踩过，别再踩）
 
 1. **`freefall-windows` 没有 `[lib]`**，只有 `[[bin]]`（`freefall-windows`、`freefall-fixture`）。
    `cargo test -p freefall-windows --lib` 会报 "no library targets found"。用 `--manifest-path clients/Cargo.toml -p freefall-windows`。
 2. **cargo 工作区不在仓库根**：根目录没有 `Cargo.toml`，直接 `cargo test` 会失败。
-3. **不要全局设 `CARGO_TARGET_DIR`**：`build-msi.ps1` 硬编码复制 `clients\target\release\freefall-windows.exe`，改了路径就断。
-   仓库路径过长的本地构建才会撞 LNK1104，届时用**短路径**（如 `C:\ff`）克隆，而不是改 target 目录。
-4. **版本号三处不一致**：`tauri.conf.json` 0.2.8 / `pyproject.toml` 0.2.0 / `build-msi.ps1 -Version` 0.2.0。
-   CI 里用 `Freefall-*-x64.msi` 通配抓文件，不要硬编码版本。
+3. **`CARGO_TARGET_DIR` 分两条链路看**：`build-msi.ps1` 硬编码 `clients\target\release\freefall-windows.exe`，
+   改了就断；而 `clients/windows-app/scripts/build.ps1` **自己**把 `CARGO_TARGET_DIR` 设成 `C:\ff-target`（短路径防 LNK1104），
+   所以 Tauri 的产物在 `C:\ff-target\release\...`，不在 `src-tauri\target`。CI 里别去 `src-tauri/target` 找 exe。
+4. **版本号**：W1 之后统一到 `0.3.1`（`pyproject.toml` / `tauri.conf.json` / `src-tauri/Cargo.toml`）。
+   `build-msi.ps1 -Version` 仍是旧默认值；CI 里用通配抓文件，不要硬编码版本。
 5. **模型不是构建期下载**：构建期只下载并校验 embeddable Python 的 SHA-256。
    ASR 模型由用户运行时经 `freefall speech-model download` 拉取（每个文件钉了 SHA-256，见 `local_speech.py` 的 `MODELS`）。
    所以「模型目录缓存」对 CI 无用，要缓存的是 `~/.cargo`、`clients/target`、pip。
@@ -65,6 +69,14 @@ W1 之后本仓库的 Rust/Python 主体 = base **0.3.1**（`a85dec9`），界�
 8. 产物**未签名**：Windows Smart App Control 会按「声誉」判断未签名 exe，可能拦截。签名不在 W0–W2 范围。
 9. 首次构建慢（拉 embeddable Python + 哈希锁 wheels + `tauri-cli` 编译）。
 10. **workflow 文件必须是纯 ASCII**：`scripts/ci/gate.py:132` 用 `path.read_text()` 无编码参数读 `.github/workflows/*.yml`，Windows 默认 cp1252，中文注释会让 `test_ci_gate.py` 抛 `UnicodeDecodeError`（Linux 上是 UTF-8，所以本地不复现）。改 workflow 后请用 `LC_ALL=C PYTHONUTF8=0 pytest tests/test_ci_gate.py` 自测。Markdown 文档不受影响。
+11. **`scripts/brain-lock-windows.txt` 必须用生成器产出，不能手改**：`build-brain.ps1` 会跑
+    `python scripts/dmg_brain.py check-lock --target windows`，它**比对环境标记**（`python_version >= '3.12' and < '3.14'`
+    等）。三方合并只搬 `name==version` 与 hash 会漏标记，CI 到第 20 分钟才炸。正确做法：
+    `python -c "import sys;sys.path.insert(0,'scripts');import dmg_brain;dmg_brain.write_lock(target='windows')"`（需要 `uv`）。
+12. **应用二进制叫 `freefall-desktop.exe`**：`productName: "Freefall"` 只命名 bundle 与快捷方式。便携版就用这个文件名，
+    不要改名（单实例/资源路径都依赖 exe 位置而非名字，但改名没有收益只有风险）。
+13. **Windows CI 的基线数字**（`a0c2a8f`，`brain-tests`）：`9075 passed, 146 skipped, 0 failed`，约 16 分钟。
+    跳过原因清单见 `docs/handoff/W3-input.md`；其中"`could not import 'numpy'`"意味着**语音链路在 CI 里没跑**。
 
 ## 6. 许可证约束（商用红线）
 

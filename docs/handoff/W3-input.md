@@ -1,88 +1,96 @@
-# W3 输入：91 条 skip 的原因清单
+# W3 输入：跳过用例的原因清单
 
-## 数据来源与口径
+## 口径
 
 | 口径 | 命令 | 结果 |
 |---|---|---|
-| 本地 Linux（Python 3.13，`pip install -e ".[dev]"`） | `python -m pytest -p no:cacheprovider -rs -q` | **56 跳过** / 19 种原因（本文件的分组依据） |
-| Windows CI（`Windows Build` / `brain-tests`） | 同上（2026-12-26 起加了 `-rs`，以后每次 run 都带原因） | **91 跳过**（W0 run 51915003638 的计数） |
+| **Windows CI（产品口径）** | `python -m pytest -p no:cacheprovider -rs`（run 51926030271 / `brain-tests`） | **9075 passed / 146 skipped / 0 failed** |
+| 本地 Linux（对照） | 同上 | 56 skipped / 0 failed（1 条 IPv6 用例因容器无 `::1` 而失败，非代码问题） |
 
-两个数字不同**不是矛盾**：Windows 上多跑一批 Windows-only 用例（Linux 跳过），少跑一批 macOS-only 用例
-（Windows 跳过）—— 两个方向同时发生，净值 91 > 56。
+下表按 **Windows CI** 分组：日志里 88 条 `SKIPPED` 行合计覆盖 124 个用例，其余 22 个来自 pytest 汇总行
+（原因行格式不一），因此"分组条数"总和略小于 146。
 
-## 分组（Linux 口径，56 条）
+Windows 上跳过的原因几乎全是"macOS/Linux 专用"，而不是"Windows 没实现" —— 这对我们是好消息。
 
-### A. 平台性 —— Windows 上真的会跑，不是债（21 条）
+## A. 平台性：Windows 上本来就不该跑（约 78 条）
 
 | 条数 | 原因 | 说明 |
 |---|---|---|
-| 10 | `Windows-only` | Win32 API 相关 |
-| 9 | `needs PowerShell` | 调 pwsh 脚本 |
-| 3 | `reads the real Windows desktop` | 需要真实桌面 |
-| 1 | `Windows-only end to end` | 端到端 |
-| 1 | `Windows pipe and DLL loader` | 命名管道 + DLL 加载 |
-| 1 | `runs the launcher in cmd.exe` | 启动器 |
-| 1 | `the pairs are TCP only on Windows` | 网络对 |
+| 21 | `AppRun is a POSIX shell script` | AppImage 打包产物 |
+| 9 | `POSIX launcher` | Linux 启动器 |
+| 8 | `the AppImage launcher runs on Linux` | 同上 |
+| 8 | `shell-script fakes and POSIX ownership checks` | 用 shell 脚本伪造的依赖 |
+| 7 | `pseudo-terminals are POSIX` | pty |
+| 6 | `needs macOS hdiutil` | DMG |
+| 3 | `Freefall.app is macOS only` | macOS app bundle |
+| 3 | `no character devices or FIFOs` | POSIX 设备 |
+| 3 | `needs a bash that runs scripts` | bash 脚本 |
+| 2 | `the brain's control socket is POSIX; Windows uses a file` | 已有 Windows 实现，另一条路 |
+| 2 | `POSIX FIFOs` / 2 `POSIX mode bits` / 1 `POSIX permission bits` | 权限模型 |
+| 2 | `unix sockets` / 1 `no Unix socket pairs here` | |
+| 2 | `needs macOS say and afconvert` | TTS |
+| 1 | `macOS and Linux only` / 1 `the Mac prompt` | |
 
-**W3 动作**：不需要动。这些在 Windows CI 上执行，是"覆盖"而不是"缺口"。
+**W3 动作**：无。这些是"上游 macOS/Linux 侧随上游走"的测试，保留 skip 即可，不删代码。
 
-### B. macOS-only —— 本产品永远不会跑（11 条）
+## B. Windows 功能缺口：这是真问题，必须决策（23 条）
 
-| 条数 | 原因 |
-|---|---|
-| 6 | `needs macOS hdiutil` |
-| 3 | `Freefall.app is macOS only` |
-| 2 | `needs macOS say and afconvert` |
+| 条数 | 原因 | 影响 |
+|---|---|---|
+| **14** | `no Codex is trusted on Windows yet` | Codex 执行端在 Windows 上没有受信任实现 |
+| **4** | `Windows: the ChatGPT plan provider calls os.getuid, so it cannot run on Windows (issue #63)` | **用户选"ChatGPT 套餐"登录时在 Windows 上跑不起来** |
+| 3 | `Windows: checks POSIX file modes (0700 folders, 0600 files); Windows uses ACLs (issue #63)` | 凭据目录权限检查在 Windows 上被跳过 → 密钥文件权限没有等价校验 |
+| 2 | `Windows: hard-codes /tmp, which Windows does not have (issue #63)` | 临时目录 |
 
-**W3 动作**：决策题。要么删掉这些测试与它们覆盖的 `app/**`，要么明确保留"上游 macOS 侧随上游走"。
-建议保留代码、测试加 `skipif`（已是现状），并在 W4 的文档里写清"本发行版只承诺 Windows"。
+**W3 动作（建议）**：
 
-### C. 快照缺文件 —— 这是 W3 真正要处理的（16 条）
+1. **ChatGPT 套餐登录**：先查产品是否把它当一等公民。若不是 → W4 文档明确"Windows 版请用 API Key 或本地模型"，
+   并在设置界面把该选项在 Windows 上置灰（比"能点但报错"好）。
+2. **密钥文件权限**：Windows 上用 ACL 替代 mode 检查（`icacls` / `GetNamedSecurityInfo`）。这属于供应链红线：
+   凭据目录必须只有当前用户可读。建议 W3 就补。
+3. **Codex**：确认 MVP 不需要，写进 W4 的"不支持项"。
+4. `/tmp` → `tempfile.gettempdir()`，小改动，顺手修。
+
+## C. 快照内容缺口：文档没跟着过来（16 条）
 
 | 条数 | 原因 | 缺什么 |
 |---|---|---|
-| 10 | `translated quick starts live in the dev repo docs/` | 多语言快速上手文档没随快照过来 |
+| 10 | `translated quick starts live in the dev repo docs/` | 多语言快速上手 |
 | 2 | `migration script not in this tree` | 迁移脚本 |
-| 2 | `dev tree only` / `dev tree only: HEAD must be this tree's commit` | 需要"开发仓库"身份（本仓库是快照 fork） |
+| 2 | `dev tree only` / `dev tree only: HEAD must be this tree's commit` | 需要"开发仓库"身份 |
 | 1 | `rendered copy` | 渲染副本 |
 | 1 | `no docs/PROTOCOL.md in this tree` | 协议文档 |
 
-**W3 动作**：这是**产品文档缺口**，不是代码问题。三条路选一条：
-1. 从上游把 `docs/` 补回来（最省事，注意许可证是 MIT，允许）；
-2. 只补 `docs/PROTOCOL.md` + 一份中文快速上手（我们自己写）；
-3. 删掉这些测试，承认本发行版不带这些文档。
-建议 2：终局验收第 4/5 条（麦克风、中文识别）需要用户看得懂的说明。
+**W3 动作**：产品文档缺口，不是代码问题。建议**自己写一份中文快速上手**（验收第 4/5 条用户会照着做），
+其余接受缺失。不要为了 16 条测试去搬上游 `docs/`（体积大、且是 macOS 口径）。
 
-### D. 环境缺失 —— W2 的 CI 就能补（2 条）
+## D. 环境缺失（3 条）
 
 | 条数 | 原因 | 补法 |
 |---|---|---|
-| 1 | `shellcheck not installed` | runner 上 `choco install shellcheck` 或跳过 |
-| 1 | `git has no origin/main here` | CI checkout 是浅克隆且无 origin/main 分支引用；`git remote set-head origin main` 即可 |
+| 1 | `could not import 'numpy': No module named 'numpy'` | CI 只装了 `.[dev]`，`local-stt` 额外依赖没装。**语音相关测试在 CI 里是"没跑"** |
+| 1 | `shellcheck not installed` | runner 上装 shellcheck |
+| 1 | `git has no origin/main here` | 浅克隆无 origin/main；`git remote set-head origin main` |
 
-**W3 动作**：两条都能在 CI 里变成"真跑"，收益小但便宜。
-
-### E. 待人工判断（6 条）
-
-| 条数 | 原因 | 为什么要人看 |
-|---|---|---|
-| 1 | `Windows blocks removal of a file opened without delete sharing` | Windows 文件语义，需真机确认行为是否符合预期 |
-
-（其余 5 条已并入上面各类；本类只是提醒 W3 别把"跳过"当成"通过"。）
+**W3 动作**：`numpy` 这条要特别注意 —— 中文识别是核心功能，但 CI 里 `local-stt` 没装，
+所以**没有任何自动化证据证明语音链路可用**。W3 要么让 CI 装 `local-stt`，要么接受"只能真机验"。
 
 ## 与终局 8 条验收的关系
 
-| 验收 | 受哪些 skip 影响 | W3 必须补的证据 |
+| 验收 | 自动化证据 | 缺口 |
 |---|---|---|
-| 4 麦克风授权 + 中文识别可用 | 无直接 skip；但 `local-stt` 相关在 Linux 上不跑 | Windows 真机录一句 |
-| 5 10 句中文≥8 正确 | 无 | 人工 10 句清单 + 结果表 |
-| 6 点一个按钮能点对 | `reads the real Windows desktop`（3 条） | 真机点击录屏 + 目标坐标 |
-| 7 连按两次 Esc 急停 | `Windows-only`（部分） | 真机演示 |
-| 8 连续 30 分钟不崩 | 无 | 30 分钟日志 |
+| 1 安装不报错 | build job 的 setup exe | 需真机装一次 |
+| 2 便携解压即用 | 便携 zip + 30 秒冒烟 | 需真机解压跑 |
+| 3 托盘+浮层出现 | 冒烟只能证明"进程活着" | **需真机看界面** |
+| 4 麦克风授权 | 无 | 需真机 |
+| 5 中文识别≥8/10 | **CI 里被 skip（无 numpy）** | 需真机 + CI 补依赖 |
+| 6 点按钮能点对 | `test_coordinates` / `test_locmodel_vendor`（已修 Windows 路径 bug） | 需真机点击 |
+| 7 双击 Esc 急停 | 部分覆盖 | 需真机 |
+| 8 30 分钟不崩 | 30 秒冒烟 | 需真机 30 分钟 |
 
 ## 结论
 
-- **可以立刻忽略**：A（21 条，Windows 上会跑）、B（11 条，macOS 专用）。
-- **W3 必须决策**：C（16 条，文档缺口）。
-- **顺手做**：D（2 条）。
-- 没有任何一条 skip 掩盖了"代码坏了"—— 本地 56 条全部有明确的平台/文档原因。
+- **A（78 条）可以永远忽略**；
+- **B（23 条）只有 ChatGPT 套餐与密钥 ACL 两条值得在 W3 动手**；
+- **C（16 条）是文档缺口**，建议自己写中文快速上手；
+- **D 的 numpy** 意味着"语音链路没有 CI 证据" —— W4 验收表里必须写成"仅真机可验"。
