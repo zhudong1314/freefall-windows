@@ -5,10 +5,23 @@
 
 ## 当前阶段
 
-**W2 — 打包与产物：完成**（分支 `w1-sync`，commit `54ce2f5`，CI 三 job 全绿）
-**下一个窗口：W3 — 真机验收 + 语音链路证据**
+**W3 — 地基与稳定性：进行中**（分支 `w1-sync`）
 
-交付物已发布：<https://github.com/zhudong1314/freefall-windows/releases/tag/w2-0.3.1>（预发布，未签名）
+| W3 项 | 状态 | 证据 |
+|---|---|---|
+| A 语音链路必须真跑（不许 mock） | ✅ 代码 + CI 绿 | run **52051886855** / `speech-tests`：Windows 上真模型 `7 passed in 12.91s`，`runtime_available: True` |
+| B done 前重新截图复核 | ✅ 代码 + CI（同 run 待确认） | `tests/test_done_verification.py` 6 passed；新增 `nochange_done_threshold=0.8` |
+| C 副作用防护（UIPI） | 未做 | Rust 层已检测拦截（`clients/windows/src/keys.rs:502`），缺"设置里明确提示 + 降级说明" |
+| D 前台第三方 app 切回 | 未做 | |
+| E 语音覆盖联网权限 | 未做 | |
+| F 设备清单/输出设备切换 | 未做 | |
+| G 微信等中文 app 可操作性 | 未做 | |
+| H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
+| I ChatGPT 套餐置灰 | 未做 | |
+
+W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。
+
+W3-B 的实质：找到真洞——"动作无变化"被拒后，系统邀请模型只回 `done`（#624 契约），而模型的点击被 UIPI 拦下时也能这样蒙过去。修法：这种"无动作 done"要求更高置信度（0.8），#624 的已完成任务仍能正常 done。
 
 ## 历史（已完成窗口）
 
@@ -38,6 +51,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 
 - workflow `Windows Build`，`workflow_dispatch` 手动触发，输入 `scope` / `build_exe`
 - **run 51928138017（`54ce2f5`，`scope=all`）→ 全绿**：三个 job 全部 success，产物已发预发布
+- **run 52051886855（`80ddbcf`，`scope=speech-only`）→ speech-tests 绿**：`runtime_available: True`、真模型 `7 passed in 12.91s`、语音相关 4 个文件 `107 passed in 24.68s`
+- **run 52053140384（`3063c52`，`scope=tests-only`）→ 见下（W3-B）**
 - run 51926030271（`a0c2a8f`）：brain-tests ✅、rust-tests ✅、build ✗（死在"组装"步骤，见下）
 - run 51923678011（`b7f8660`）：rust-tests ✅（首次证明 Tauri crate 在 Windows 可编译）
 - run 51923146011（`7011895`）：Tauri check 首跑，被并发取消

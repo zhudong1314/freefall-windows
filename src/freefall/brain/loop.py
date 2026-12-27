@@ -120,6 +120,17 @@ NO_ACKNOWLEDGEMENT = "sent_without_acknowledgement"
 # A keyboard line after a terminal confirmation whose target app could not be
 # brought back to the front (issue #236): refused, nothing typed.
 TARGET_NOT_IN_FRONT = "target app is not in front; nothing was typed"
+# A Windows client says this when SendInput was refused: a window running at a
+# higher integrity level (UIPI) only takes input from a process at its own
+# level, and the brain cannot tell that from a click that did nothing.
+BLOCKED_INPUT = "was blocked"
+# What the model can do about it, in the words of the user's own screen.
+BLOCKED_HINT = (
+    "Windows blocked that line: a window running as administrator only takes input from a program running as "
+    "administrator, so Freefall cannot drive it at its current rights. Do not claim it worked. Tell the user in "
+    "one sentence that this window needs Freefall started the same way (as administrator) or the app opened "
+    "without elevation, and stop trying the same line."
+)
 # After an approved click while a refocus is due: how long to wait for the
 # app it brings forward to read back as frontmost (_retarget).
 RETARGET_WAIT_S = 0.5
@@ -885,6 +896,9 @@ class Brain:
         # ring.changes when the last action changed nothing on screen: a done
         # alone while the screen has not moved since is not believed.
         self._nochange_at: int | None = None
+        # ring.changes when Windows refused a line's input (UIPI): a done
+        # after it, with nothing posted since, has to clear a higher bar.
+        self._blocked_at: int | None = None
         self._last_dispatch_t: float | None = None
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
@@ -2263,6 +2277,7 @@ class Brain:
             # Only the same address back to back is a loop: after a click or
             # another open, going back to the page is meant.
             self._last_open_url = None
+            self._blocked_at = None  # input reaches this window again
         if cmd.verb == "note" and res.error is None:
             self.tasks.note_for(note_task_id, cmd.args["text"])
         if cmd.verb == "open" and res.error is None:
@@ -2291,6 +2306,11 @@ class Brain:
                 self._stop_on_refused(cmd, f"{cmd.verb}: sent, no acknowledgement (it may have run)")
             else:
                 self.feedback.append(f"{cmd.as_written} failed: {res.error}")
+                if BLOCKED_INPUT in res.error:
+                    self._blocked_at = self.ring.changes
+                    self.print(f"input blocked by Windows: {cmd.as_written}")
+                    self._log("input_blocked", line=cmd.verb, turn=self._turn_no)
+                    self.feedback.append(BLOCKED_HINT)
                 self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
         self._finish_timing(timing)
 
@@ -3873,6 +3893,7 @@ class Brain:
     async def _run(self, task: str) -> RunResult:
         self.task = task
         self._nochange_at = None
+        self._blocked_at = None
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:
@@ -4186,6 +4207,8 @@ class Brain:
                     break
                 threshold = self.cfg.done_threshold
                 if self._nochange_at is not None and self.ring.changes <= self._nochange_at:
+                    threshold = max(threshold, self.cfg.nochange_done_threshold)
+                if self._blocked_at is not None and self.ring.changes <= self._blocked_at:
                     threshold = max(threshold, self.cfg.nochange_done_threshold)
                 if p is not None and p < threshold:
                     # Verification already waited for the screen. Count this
