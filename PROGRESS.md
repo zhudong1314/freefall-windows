@@ -10,14 +10,14 @@
 | W3 项 | 状态 | 证据 |
 |---|---|---|
 | A 语音链路必须真跑（不许 mock） | ✅ 代码 + CI 绿 | run **52051886855** / `speech-tests`：Windows 上真模型 `7 passed in 12.91s`，`runtime_available: True` |
-| B done 前重新截图复核 | ✅ 代码 + CI（同 run 待确认） | `tests/test_done_verification.py` 6 passed；新增 `nochange_done_threshold=0.8` |
-| C 副作用防护（UIPI） | ✅ 代码（CI 见 run 52053346462） | Rust 层已检测（`keys.rs:502`）；brain 现在专门提示模型 + 抬高 done 门槛（0.8）；Drive 确认框加了中/繁提示与降级方案 |
+| B done 前重新截图复核 | ✅ CI 绿 | run **52053490537**；`tests/test_done_verification.py` 6 条；`nochange_done_threshold=0.8`，#624 仍绿 |
+| C 副作用防护（UIPI） | ✅ CI 绿 | run **52053490537**；`BLOCKED_HINT` + `_blocked_at`（done 门槛 0.8）；Drive 确认框中/繁提示与降级方案；`tests/test_blocked_input.py` 3 条 |
 | D 前台第三方 app 切回 | 未做 | |
 | E 语音覆盖联网权限 | 未做 | |
 | F 设备清单/输出设备切换 | 未做 | |
 | G 微信等中文 app 可操作性 | 未做 | |
 | H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
-| I ChatGPT 套餐置灰 | 未做 | |
+| I ChatGPT 套餐置灰 | ✅ CI 绿 | run **52053490537**；`ownership_issue()` 明说原因、`find_codex`/`accounts.find` 全 None；`tests/test_chatgpt_windows.py` |
 
 W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。
 
@@ -52,7 +52,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 - workflow `Windows Build`，`workflow_dispatch` 手动触发，输入 `scope` / `build_exe`
 - **run 51928138017（`54ce2f5`，`scope=all`）→ 全绿**：三个 job 全部 success，产物已发预发布
 - **run 52051886855（`80ddbcf`，`scope=speech-only`）→ speech-tests 绿**：`runtime_available: True`、真模型 `7 passed in 12.91s`、语音相关 4 个文件 `107 passed in 24.68s`
-- **run 52053140384（`3063c52`，`scope=tests-only`）→ 见下（W3-B）**
+- **run 52053490537（`9d8fb1d`，`scope=tests-only`）→ 全绿**：`brain-tests` **9086 passed / 153 skipped / 0 failed**（15m42s，比 W2 基线多 11 条新测试）、`rust-tests` success；覆盖 W3-A/B/C/I
+- run 52053140384（`3063c52`）被同分支新 run 取消（并发组 `cancel-in-progress`），不单独计证
 - run 51926030271（`a0c2a8f`）：brain-tests ✅、rust-tests ✅、build ✗（死在"组装"步骤，见下）
 - run 51923678011（`b7f8660`）：rust-tests ✅（首次证明 Tauri crate 在 Windows 可编译）
 - run 51923146011（`7011895`）：Tauri check 首跑，被并发取消

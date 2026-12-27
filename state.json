@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-sync",
- "commit": "838818f",
+ "commit": "9d8fb1d",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -67,12 +67,12 @@
   {
    "kind": "ci_run",
    "workflow": "Windows Build",
-   "run_id": 52053346462,
+   "run_id": 52053490537,
    "scope": "tests-only",
-   "commit": "838818f",
-   "conclusion": "pending",
-   "detail": "W3-B + W3-C on a Windows runner: brain-tests, rust-tests",
-   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/52053346462"
+   "commit": "9d8fb1d",
+   "conclusion": "success",
+   "detail": "brain-tests 9086 passed / 153 skipped / 0 failed (15m42s, +11 new tests); rust-tests ok; covers W3-A/B/C/I",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/52053490537"
   },
   {
    "kind": "code",
@@ -95,8 +95,19 @@
   {
    "kind": "branch",
    "name": "w1-sync",
-   "sha": "838818f",
+   "sha": "9d8fb1d",
    "pushed": true
+  },
+  {
+   "kind": "code",
+   "area": "chatgpt-plan",
+   "commit": "9d8fb1d",
+   "note": "Windows-only refusal test + cross-platform guard that the Windows vendor table never offers chatgpt/codex"
+  },
+  {
+   "kind": "doc",
+   "path": "docs/handoff/W3.md",
+   "note": "W3 audit: A/B/C/I detail, D-H plan"
   }
  ],
  "open_issues": [
@@ -105,10 +116,11 @@
   "W3-F: device list and output-device switching in Settings. Not started.",
   "W3-G: WeChat and other Chinese apps: element map and click accuracy. Not started.",
   "W3-H: 30-minute stability run on real hardware. Needs W4 first.",
-  "W3-I: the ChatGPT plan provider calls os.getuid and cannot run on Windows (4 tests skipped, upstream #63); decide greyed-out vs fixed.",
+  "W3-I done: the ChatGPT plan is refused with a reason on Windows and its vendor is absent from the Windows settings table. The CLI-only path (freefall on macOS) still uses the Codex trust checks.",
   "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
-  "The installer and portable exe are unsigned: SmartScreen will intercept the first run."
+  "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
+  "Local Linux full run has one environment-only failure: tests/test_pointer.py[broom... [::1]:1] sees OSError instead of ConnectionRefusedError when IPv6 loopback is unavailable. Windows CI passes it."
  ],
  "next_stage": "W3",
- "next_step": "Wait for run 52053346462 (W3-B + W3-C on Windows). Then W3-D: a frontmost-app takeover mid-task; W3-I is the smallest remaining item (grey the ChatGPT plan provider out on Windows)."
+ "next_step": "W3-D: a third-party app taking the front mid-task. Windows already stops typing inside one line (keys::TypingWatch), so the gap is between lines and for clicks."
 }
