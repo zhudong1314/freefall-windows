@@ -128,6 +128,16 @@ BLOCKED_INPUT = "blocked_input"
 # The same line, offered again after Windows refused it, stops the task: the
 # window keeps refusing until Freefall runs at its rights.
 BLOCKED_TWICE = "该窗口拒绝了输入，任务已停止。请以相同权限启动 Freefall，或用普通权限打开该应用。"
+# The app this task works in is not in front: keys would land in another
+# window, so the line is refused (nothing is sent) and the model is told to
+# bring the app back instead of typing into whatever is in front.
+OFF_TARGET_HINT = (
+    "Nothing was typed: the app this task works in is not in front, so the keys would land in another window. "
+    "Bring it back (open it again, or ask the user with say), then look at the new screenshot before typing."
+)
+# The user took over while the app was away: the task stops and says so,
+# instead of typing the moment focus comes back.
+USER_TOOK_OVER = "用户已接管：目标应用不在前台，任务已停止。"
 # What the model can do about it, in the words of the user's own screen.
 BLOCKED_HINT = (
     "Windows blocked that line: a window running as administrator only takes input from a program running as "
@@ -906,6 +916,10 @@ class Brain:
         # The line Windows last refused to deliver, as written: offered again,
         # it stops the task instead of failing the same way a second time.
         self._blocked_line: str | None = None
+        # ring.changes at a line refused because the target app was not in
+        # front: a done after it, with nothing typed since, has to clear the
+        # same higher bar as a done with no change on screen.
+        self._offtarget_at: int | None = None
         self._last_dispatch_t: float | None = None
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
@@ -1949,6 +1963,25 @@ class Brain:
             if assessment is not None:
                 assessment.cancel()
             return
+        if sends_keys(cmd) and (why := self.off_target(cmd)) is not None:
+            # Nothing is sent: the keys would go to whatever window is in
+            # front, not to the app this task works in.
+            self._not_run(cmd)
+            if assessment is not None:
+                assessment.cancel()
+            timing.dispatched_t = self.clock.now()
+            timing.extra["verdict"] = "deny"
+            timing.extra["error"] = why
+            self._offtarget_at = self.ring.changes
+            takeover = self.interrupted.is_set()
+            self.print(f"  REFUSED {cmd.verb} line: {why}")
+            self._log("off_target", line=cmd.verb, turn=self._turn_no, user=takeover)
+            self._finish_timing(timing)
+            if takeover:
+                self.killswitch.trigger(USER_TOOK_OVER)
+            else:
+                self.feedback.append(OFF_TARGET_HINT)
+            return
         if self._blocked_line is not None and cmd.as_written == self._blocked_line:
             # Never posted again: the window refused it once and still runs at
             # other rights, so the second try would only fail the same way.
@@ -2295,6 +2328,7 @@ class Brain:
             # another open, going back to the page is meant.
             self._last_open_url = None
             self._blocked_at = None  # input reaches this window again
+            self._offtarget_at = None
         if cmd.verb == "note" and res.error is None:
             self.tasks.note_for(note_task_id, cmd.args["text"])
         if cmd.verb == "open" and res.error is None:
@@ -3719,6 +3753,13 @@ class Brain:
         """The frontmost app's name, when the client reports it (None: unknown)."""
         return None
 
+    def off_target(self, cmd: Command) -> str | None:
+        """Why this line may not be typed (`TARGET_NOT_IN_FRONT`): the app the
+        task works in is not in front, so its keys would land in another
+        window. None: nothing to compare, or the app is in front. The app's
+        brain compares its bound target with the client's report."""
+        return None
+
     def clicks_keep_app(self) -> bool:
         """A click cannot move where keys go (`keeps_app`). Never here: the
         CLI's clicks are system-wide and its keys go to the app in front, so a
@@ -3913,6 +3954,7 @@ class Brain:
         self._nochange_at = None
         self._blocked_at = None
         self._blocked_line = None
+        self._offtarget_at = None
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:
@@ -4226,8 +4268,10 @@ class Brain:
                     break
                 threshold = self.cfg.done_threshold
                 stale = (
-                    self._nochange_at is not None and self.ring.changes <= self._nochange_at
-                ) or (self._blocked_at is not None and self.ring.changes <= self._blocked_at)
+                    (self._nochange_at is not None and self.ring.changes <= self._nochange_at)
+                    or (self._blocked_at is not None and self.ring.changes <= self._blocked_at)
+                    or (self._offtarget_at is not None and self.ring.changes <= self._offtarget_at)
+                )
                 if stale:
                     threshold = max(threshold, self.cfg.nochange_done_threshold)
                 if p is not None and p < threshold:

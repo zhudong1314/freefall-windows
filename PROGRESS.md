@@ -17,6 +17,7 @@
 | F 设备清单/输出设备切换 | 未做 | |
 | G 微信等中文 app 可操作性 | 未做 | |
 | H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
+| D 目标不在前台（阶段 1） | ✅ 代码 + 本地 5 条测试 | 发送前比对 `s.target_app` 与 `state["frontmost_app"]`；拒绝即一个字符不发；用户接管则停（`USER_TOOK_OVER`）；随后 done 需 0.8；`tests/test_off_target.py` |
 | I ChatGPT 套餐置灰 | ✅ CI 绿 | run **52053490537**；`ownership_issue()` 明说原因、`find_codex`/`accounts.find` 全 None；`tests/test_chatgpt_windows.py` |
 
 W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。

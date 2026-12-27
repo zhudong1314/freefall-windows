@@ -237,6 +237,10 @@ pub struct CommandResult {
     pub at: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// A stable word for `error` the brain matches on ("blocked_input"); the
+    /// prose in `error` stays free to change, and to be translated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observed: Option<Value>,
 }

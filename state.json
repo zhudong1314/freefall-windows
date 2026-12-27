@@ -114,6 +114,16 @@
    "area": "blocked-input",
    "commit": "uncommitted",
    "note": "wire error_code (protocol schema + Rust split), brain matches the code only, repeat stop, done_nochange counter"
+  },
+  {
+   "kind": "code",
+   "area": "off-target-stage1",
+   "note": "Brain.off_target hook + SessionBrain override; refuse keys when the bound target is not in front; stop on user takeover; tests/test_off_target.py (5)"
+  },
+  {
+   "kind": "fix",
+   "area": "protocol",
+   "note": "error_code added to both Rust CommandResult structs (lib.rs is the live one; brain.rs a duplicate)"
   }
  ],
  "open_issues": [
@@ -128,5 +138,5 @@
   "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
  ],
  "next_stage": "W3",
- "next_step": "W3-D stage 1: refuse a keyboard/mouse line when the bound target app is not in front, reusing front_bundle()/_refocus_target; T1-T4 tests."
+ "next_step": "Push, CI on the W3-D commit, then W3-D stage 2 (auto-refocus only with no user event) needs real-machine evidence first."
 }
