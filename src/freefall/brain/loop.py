@@ -299,6 +299,10 @@ class BrainConfig:
     dry_run: bool = True
     verify_done: bool = True
     done_threshold: float = 0.5  # step_done below this: keep going, or report unverified
+    # A done alone right after an action that changed nothing (the refusal
+    # below invites it, #624) needs more confidence: the model has just
+    # claimed an effect the screen did not show.
+    nochange_done_threshold: float = 0.8
     # After a turn that acted but did not say done, ask step_done about the
     # whole task while the next planner turn starts; at or above this the task
     # ends verified and that turn's commands never run. None disables it.
@@ -878,6 +882,9 @@ class Brain:
         self.takeovers = 0
         self.task_from_partial = False
         self._done_summary: str | None = None
+        # ring.changes when the last action changed nothing on screen: a done
+        # alone while the screen has not moved since is not believed.
+        self._nochange_at: int | None = None
         self._last_dispatch_t: float | None = None
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
@@ -3865,6 +3872,7 @@ class Brain:
 
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self._nochange_at = None
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:
@@ -4142,10 +4150,11 @@ class Brain:
                     # (public #624): that is not done, whatever the summary says.
                     self.print("done refused: the last action changed nothing on screen")
                     self._log("done_check", ok=False, reason="no visible change after the last action")
+                    self._nochange_at = self.ring.changes
                     self.feedback.append(
                         "You wrote done, but your last action changed nothing on screen, so it did not take "
-                        "effect. If the task was already complete before it, reply with done alone; "
-                        "otherwise try another way."
+                        "effect. If the task was already complete before it and the screen shows it, reply "
+                        "with done alone; otherwise try another way."
                     )
                     if self._after_repeat(changes0, result):
                         break
@@ -4175,13 +4184,16 @@ class Brain:
                         else "model said done but step_done returned no verdict"
                     )
                     break
-                if p is not None and p < self.cfg.done_threshold:
+                threshold = self.cfg.done_threshold
+                if self._nochange_at is not None and self.ring.changes <= self._nochange_at:
+                    threshold = max(threshold, self.cfg.nochange_done_threshold)
+                if p is not None and p < threshold:
                     # Verification already waited for the screen. Count this
                     # attempt before a retry, including a skipped last turn.
                     if not self.cfg.dry_run and self._after_repeat(changes0, result):
                         break
                     if not self.cfg.dry_run and turn < self.cfg.max_turns:
-                        self.print(f"not done yet: step_done p={p:.2f} < {self.cfg.done_threshold}, continuing")
+                        self.print(f"not done yet: step_done p={p:.2f} < {threshold:.2f}, continuing")
                         self.feedback.append(
                             f"Verifier thinks the task is not done yet (p={p:.2f}). Check the screen and continue."
                         )
@@ -4191,7 +4203,7 @@ class Brain:
                     result.status = "unverified"
                     result.summary = summary
                     result.error = (
-                        f"model said done but step_done p={p:.2f} < {self.cfg.done_threshold} "
+                        f"model said done but step_done p={p:.2f} < {threshold:.2f} "
                         f"(the latest screenshot does not show the claimed effect; {why})"
                     )
                     break
