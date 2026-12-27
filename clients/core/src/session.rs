@@ -740,6 +740,7 @@ impl<T: Transport> Client<T> {
                 ok: true,
                 at,
                 error: None,
+                error_code: None,
                 observed: Some(observed),
             },
             Err(error) => {
