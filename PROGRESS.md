@@ -11,7 +11,7 @@
 |---|---|---|
 | A 语音链路必须真跑（不许 mock） | ✅ 代码 + CI 绿 | run **52051886855** / `speech-tests`：Windows 上真模型 `7 passed in 12.91s`，`runtime_available: True` |
 | B done 前重新截图复核 | ✅ 代码 + CI（同 run 待确认） | `tests/test_done_verification.py` 6 passed；新增 `nochange_done_threshold=0.8` |
-| C 副作用防护（UIPI） | 未做 | Rust 层已检测拦截（`clients/windows/src/keys.rs:502`），缺"设置里明确提示 + 降级说明" |
+| C 副作用防护（UIPI） | ✅ 代码（CI 见 run 52053346462） | Rust 层已检测（`keys.rs:502`）；brain 现在专门提示模型 + 抬高 done 门槛（0.8）；Drive 确认框加了中/繁提示与降级方案 |
 | D 前台第三方 app 切回 | 未做 | |
 | E 语音覆盖联网权限 | 未做 | |
 | F 设备清单/输出设备切换 | 未做 | |

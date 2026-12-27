@@ -1,8 +1,8 @@
 {
- "stage": "W2",
- "stage_status": "done",
+ "stage": "W3",
+ "stage_status": "in_progress",
  "branch": "w1-sync",
- "commit": "54ce2f5",
+ "commit": "838818f",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -45,12 +45,6 @@
    ]
   },
   {
-   "kind": "branch",
-   "name": "w1-sync",
-   "sha": "54ce2f5",
-   "pushed": true
-  },
-  {
    "kind": "doc",
    "path": "docs/handoff/W2.md",
    "note": "packaging audit: why the Tauri chain, artifact names, smoke design"
@@ -59,17 +53,62 @@
    "kind": "doc",
    "path": "docs/handoff/W3-input.md",
    "note": "146 skip reasons grouped: platform 78, Windows gaps 23, snapshot docs 16, env 3"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 52051886855,
+   "scope": "speech-only",
+   "commit": "80ddbcf",
+   "conclusion": "success",
+   "detail": "speech-tests: runtime_available True; real whisper:small over the WAV fixtures 7 passed in 12.91s; the four speech test files 107 passed in 24.68s",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/52051886855"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 52053346462,
+   "scope": "tests-only",
+   "commit": "838818f",
+   "conclusion": "pending",
+   "detail": "W3-B + W3-C on a Windows runner: brain-tests, rust-tests",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/52053346462"
+  },
+  {
+   "kind": "code",
+   "area": "speech",
+   "commit": "80ddbcf",
+   "note": "tests/test_speech_real_model.py (opt-in FREEFALL_STT_E2E=1) + speech-tests CI job with model cache"
+  },
+  {
+   "kind": "code",
+   "area": "done-verification",
+   "commit": "3063c52",
+   "note": "nochange_done_threshold=0.8; tests/test_done_verification.py pins app-in-front, no-change and pixel-judge guards"
+  },
+  {
+   "kind": "code",
+   "area": "blocked-input",
+   "commit": "838818f",
+   "note": "BLOCKED_HINT for UIPI, higher done bar after a blocked line, Drive dialog says the downgrade in both Chinese variants"
+  },
+  {
+   "kind": "branch",
+   "name": "w1-sync",
+   "sha": "838818f",
+   "pushed": true
   }
  ],
  "open_issues": [
-  "Nothing about tray/overlay/microphone/Chinese ASR/click accuracy/Esc/30-minute stability has been verified on real hardware; CI has no desktop.",
-  "The speech stack never runs in CI: local-stt (onnx-asr, numpy) is not installed, so Chinese recognition has zero automated evidence. Install it in CI in W3 or accept real-hardware-only proof.",
-  "Windows supply chain: the credential folder's POSIX permission check is skipped on Windows (3 tests) and no ACL equivalent exists; the ChatGPT plan provider calls os.getuid and cannot run on Windows (4 tests, upstream issue #63).",
-  "Codex has no trusted implementation on Windows (14 tests skipped). Decide whether the MVP needs it; if not, list it as unsupported.",
-  "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
-  "local_speech.py ships parakeet:v3 and canary:180m-flash, neither of which covers Chinese; SenseVoice + sherpa-onnx is a capability to add, not a runtime swap.",
-  "build-msi.ps1 keeps its old -Version default (not part of the delivery)."
+  "W3-D: a third-party app coming to the front mid-task still steals the following keys (real-machine). Not started.",
+  "W3-E: the voice path needs network permission handling (the install has no permission prompt of its own). Not started.",
+  "W3-F: device list and output-device switching in Settings. Not started.",
+  "W3-G: WeChat and other Chinese apps: element map and click accuracy. Not started.",
+  "W3-H: 30-minute stability run on real hardware. Needs W4 first.",
+  "W3-I: the ChatGPT plan provider calls os.getuid and cannot run on Windows (4 tests skipped, upstream #63); decide greyed-out vs fixed.",
+  "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
+  "The installer and portable exe are unsigned: SmartScreen will intercept the first run."
  ],
  "next_stage": "W3",
- "next_step": "User installs the w2-0.3.1 setup exe and the portable zip on Windows and reports acceptance 1/2/3; in parallel make CI install local-stt so the speech stack runs, add the Windows ACL check for the credential folder, and decide whether the ChatGPT plan provider is greyed out or fixed on Windows."
+ "next_step": "Wait for run 52053346462 (W3-B + W3-C on Windows). Then W3-D: a frontmost-app takeover mid-task; W3-I is the smallest remaining item (grey the ChatGPT plan provider out on Windows)."
 }
