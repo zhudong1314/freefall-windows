@@ -11,7 +11,7 @@
 |---|---|---|
 | A 语音链路必须真跑（不许 mock） | ✅ 代码 + CI 绿 | run **52051886855** / `speech-tests`：Windows 上真模型 `7 passed in 12.91s`，`runtime_available: True` |
 | B done 前重新截图复核 | ✅ CI 绿 | run **52053490537**；`tests/test_done_verification.py` 6 条；`nochange_done_threshold=0.8`，#624 仍绿 |
-| C 副作用防护（UIPI） | ✅ CI 绿 | run **52053490537**；`BLOCKED_HINT` + `_blocked_at`（done 门槛 0.8）；Drive 确认框中/繁提示与降级方案；`tests/test_blocked_input.py` 3 条 |
+| C 副作用防护（UIPI） | ✅ CI 绿（run 52053490537）+ 协议稳定码（本轮） | 协议加 `error_code`（Rust 或散文可改/可译，大脑只认码）；`BLOCKED_HINT`；`_blocked_at`（done 门槛 0.8）；重复即停 `BLOCKED_TWICE`；`done_nochange` 计数；`tests/test_blocked_input.py` 6 条 |
 | D 前台第三方 app 切回 | 未做 | |
 | E 语音覆盖联网权限 | 未做 | |
 | F 设备清单/输出设备切换 | 未做 | |

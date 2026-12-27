@@ -254,9 +254,10 @@
         "ok": {"type": "boolean"},
         "at": {"type": "number", "description": "Client clock (the session ts clock) when the OS event was posted."},
         "error": {"type": "string"},
+        "error_code": {"type": "string", "description": "A stable word for `error` the brain matches on (blocked_input); the prose in `error` may change or be translated."},
         "observed": {"type": "object"}
       },
-      "examples": [{"cmd_id": "0002", "ok": false, "at": 2.5, "error": "stale_target"}]
+      "examples": [{"cmd_id": "0002", "ok": false, "at": 2.5, "error": "stale_target", "error_code": "blocked_input"}]
     },
     "InputNack": {
       "x-events": ["computer.input.nack"], "x-direction": "client-to-brain", "x-swift": "InputNack",

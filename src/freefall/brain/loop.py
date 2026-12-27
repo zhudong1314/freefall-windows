@@ -120,10 +120,14 @@ NO_ACKNOWLEDGEMENT = "sent_without_acknowledgement"
 # A keyboard line after a terminal confirmation whose target app could not be
 # brought back to the front (issue #236): refused, nothing typed.
 TARGET_NOT_IN_FRONT = "target app is not in front; nothing was typed"
-# A Windows client says this when SendInput was refused: a window running at a
-# higher integrity level (UIPI) only takes input from a process at its own
-# level, and the brain cannot tell that from a click that did nothing.
-BLOCKED_INPUT = "was blocked"
+# The client's stable code for a line Windows refused to deliver: a window
+# running at a higher integrity level (UIPI) only takes input from a process at
+# its own level. Matched as a code, never as prose: the detail is free to be
+# reworded, or translated, without the brain losing the case.
+BLOCKED_INPUT = "blocked_input"
+# The same line, offered again after Windows refused it, stops the task: the
+# window keeps refusing until Freefall runs at its rights.
+BLOCKED_TWICE = "该窗口拒绝了输入，任务已停止。请以相同权限启动 Freefall，或用普通权限打开该应用。"
 # What the model can do about it, in the words of the user's own screen.
 BLOCKED_HINT = (
     "Windows blocked that line: a window running as administrator only takes input from a program running as "
@@ -899,6 +903,9 @@ class Brain:
         # ring.changes when Windows refused a line's input (UIPI): a done
         # after it, with nothing posted since, has to clear a higher bar.
         self._blocked_at: int | None = None
+        # The line Windows last refused to deliver, as written: offered again,
+        # it stops the task instead of failing the same way a second time.
+        self._blocked_line: str | None = None
         self._last_dispatch_t: float | None = None
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
@@ -1942,6 +1949,16 @@ class Brain:
             if assessment is not None:
                 assessment.cancel()
             return
+        if self._blocked_line is not None and cmd.as_written == self._blocked_line:
+            # Never posted again: the window refused it once and still runs at
+            # other rights, so the second try would only fail the same way.
+            self._not_run(cmd)
+            if assessment is not None:
+                assessment.cancel()
+            self.print(f"  STOPPED {cmd.raw}: Windows refused it once already")
+            self._log("blocked_again", line=cmd.verb, turn=self._turn_no)
+            self.killswitch.trigger(BLOCKED_TWICE)
+            return
         self._turn_verbs.add(cmd.verb)
         if self.refuses(cmd):
             first_refusal = not self._refused_turn and not self.cfg.guide
@@ -2306,8 +2323,9 @@ class Brain:
                 self._stop_on_refused(cmd, f"{cmd.verb}: sent, no acknowledgement (it may have run)")
             else:
                 self.feedback.append(f"{cmd.as_written} failed: {res.error}")
-                if BLOCKED_INPUT in res.error:
+                if res.error_code == BLOCKED_INPUT:
                     self._blocked_at = self.ring.changes
+                    self._blocked_line = cmd.as_written
                     self.print(f"input blocked by Windows: {cmd.as_written}")
                     self._log("input_blocked", line=cmd.verb, turn=self._turn_no)
                     self.feedback.append(BLOCKED_HINT)
@@ -3894,6 +3912,7 @@ class Brain:
         self.task = task
         self._nochange_at = None
         self._blocked_at = None
+        self._blocked_line = None
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:
@@ -4206,11 +4225,16 @@ class Brain:
                     )
                     break
                 threshold = self.cfg.done_threshold
-                if self._nochange_at is not None and self.ring.changes <= self._nochange_at:
-                    threshold = max(threshold, self.cfg.nochange_done_threshold)
-                if self._blocked_at is not None and self.ring.changes <= self._blocked_at:
+                stale = (
+                    self._nochange_at is not None and self.ring.changes <= self._nochange_at
+                ) or (self._blocked_at is not None and self.ring.changes <= self._blocked_at)
+                if stale:
                     threshold = max(threshold, self.cfg.nochange_done_threshold)
                 if p is not None and p < threshold:
+                    if stale:
+                        # Counted so a long run can say how often a claim came
+                        # with nothing new on screen, in numbers.
+                        self._log("done_nochange", score=p, turn=self._turn_no)
                     # Verification already waited for the screen. Count this
                     # attempt before a retry, including a skipped last turn.
                     if not self.cfg.dry_run and self._after_repeat(changes0, result):

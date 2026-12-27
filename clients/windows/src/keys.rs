@@ -499,7 +499,10 @@ pub fn drive(
             if !release.is_empty() {
                 send(&release);
             }
-            return Err("input: SendInput was blocked part way (UIPI or a secure desktop); held keys released".into());
+            return Err(
+                "blocked_input: SendInput was blocked part way (UIPI or a secure desktop); held keys released"
+                    .into(),
+            );
         }
         i = end;
     }

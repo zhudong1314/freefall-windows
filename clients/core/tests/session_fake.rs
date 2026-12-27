@@ -1093,7 +1093,9 @@ fn off_target_window_hints_stay_gated_to_exact_windows_background_post_failures(
             Mode::Background,
             "off_target_window: the target app is not in front",
         ),
-        (windows, Mode::Background, "input: blocked part way (fake)"),
+        // The code goes to error_code, the prose to the model: `r` relays the
+        // prose, so the brain's `error` no longer carries the code.
+        (windows, Mode::Background, "blocked_input: blocked part way (fake)"),
     ] {
         let (mut c, mut brain, _) = off_target_session(client, mode, error);
         let r = command(
@@ -1101,7 +1103,7 @@ fn off_target_window_hints_stay_gated_to_exact_windows_background_post_failures(
             &mut c,
             json!([{"cmd_id": "c1", "line": "click 10 10", "frame_seq": 1}]),
         );
-        assert_eq!(r[0]["error"], error);
+        assert_eq!(r[0]["error"], error.trim_start_matches("blocked_input: "));
         assert!(c.refusal_hints().next().is_none());
     }
 

@@ -22,6 +22,20 @@ use crate::safety::{self, ConfirmPolicy, Decision, InputArbiter, UserEvent};
 use crate::transport::{Incoming, Transport};
 use crate::typed::without_typed_text;
 
+/// Codes an error message may carry in front of its prose ("blocked_input:
+/// ..."). The brain matches the code; people read the prose, in any words.
+const ERROR_CODES: [&str; 1] = ["blocked_input"];
+
+/// Split a leading `<code>: ` off an error, for the wire's `error_code` field.
+fn code_and_detail(error: String) -> (Option<String>, String) {
+    for code in ERROR_CODES {
+        if let Some(detail) = error.strip_prefix(code).and_then(|rest| rest.strip_prefix(": ")) {
+            return (Some(code.to_string()), detail.to_string());
+        }
+    }
+    (None, error)
+}
+
 #[derive(Debug, Clone)]
 pub struct ClientConfig {
     /// `client` in session.create, e.g. "freefall-windows/0.2".
@@ -728,13 +742,17 @@ impl<T: Transport> Client<T> {
                 error: None,
                 observed: Some(observed),
             },
-            Err(error) => CommandResult {
-                cmd_id: c.cmd_id.clone(),
-                ok: false,
-                at,
-                error: Some(error),
-                observed: None,
-            },
+            Err(error) => {
+                let (error_code, error) = code_and_detail(error);
+                CommandResult {
+                    cmd_id: c.cmd_id.clone(),
+                    ok: false,
+                    at,
+                    error: Some(error),
+                    error_code,
+                    observed: None,
+                }
+            }
         }
     }
 
@@ -1081,6 +1099,7 @@ impl<T: Transport> Client<T> {
             ok: false,
             at,
             error: Some("bad_command: interrupted by the user".into()),
+            error_code: None,
             observed: None,
         }));
         let nack = InputNack {

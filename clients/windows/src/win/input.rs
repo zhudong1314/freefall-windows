@@ -812,7 +812,7 @@ impl WinInput {
         // Forget them either way: retrying a blocked release would only repeat.
         self.held.clear();
         if send(&records) < records.len() {
-            return Err(format!("input: Windows blocked releasing {}", names.join(", ")));
+            return Err(format!("blocked_input: Windows blocked releasing {}", names.join(", ")));
         }
         Ok(names)
     }

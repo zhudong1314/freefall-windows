@@ -164,7 +164,7 @@ impl Input for FakeInput {
         }
         if cut.is_some_and(|n| n < events.len()) {
             self.release_all()?;
-            return Err("input: blocked part way (fake)".into());
+            return Err("blocked_input: blocked part way (fake)".into());
         }
         Ok(if mode == Mode::Background && target.is_some() {
             "pid-events"

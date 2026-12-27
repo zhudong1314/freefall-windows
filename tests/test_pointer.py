@@ -3,6 +3,7 @@ over a unix socket, the frame guard and the session wiring. No TCP, no model."""
 
 import asyncio
 import json
+import socket
 from contextlib import asynccontextmanager
 from io import BytesIO
 
@@ -630,11 +631,29 @@ def test_a_remote_dexter_server_goes_through_the_system_proxy(monkeypatch, url, 
     assert seen["uri"] == url and seen["proxy"] is proxy
 
 
+def _ipv6_loopback_refuses():
+    """Whether this machine's IPv6 loopback answers as `[::1]:1` is assumed to.
+
+    A container without IPv6 has no route to ::1 at all: the connect fails
+    with a plain OSError, and a test that feeds the failure's name would
+    report a regression that is only the sandbox."""
+    try:
+        socket.create_connection(("::1", 1), timeout=2).close()
+    except ConnectionRefusedError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+_no_ipv6 = pytest.mark.skipif(not _ipv6_loopback_refuses(), reason="no IPv6 loopback here: ::1 has no route")
+
+
 @pytest.mark.parametrize(
     "proxy_url, error",
     [
-        ("http://alice:s3cret@[::1]:1", "ConnectionRefusedError"),  # nothing listening
-        ("ftp://alice:s3cret@[::1]:1", "InvalidProxy"),  # a scheme websockets cannot use
+        pytest.param("http://alice:s3cret@[::1]:1", "ConnectionRefusedError", marks=_no_ipv6),  # nothing listening
+        pytest.param("ftp://alice:s3cret@[::1]:1", "InvalidProxy", marks=_no_ipv6),  # a scheme websockets cannot use
     ],
 )
 def test_a_bad_system_proxy_fails_cleanly_without_echoing_it(monkeypatch, proxy_url, error):

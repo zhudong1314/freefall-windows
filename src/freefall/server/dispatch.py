@@ -381,7 +381,10 @@ class WireSink(Executor):
             return ExecResult(cmd, error=NO_ACKNOWLEDGEMENT)
         if not isinstance(reply, dict) or reply.get("ok") is not True:
             error = reply.get("error") if isinstance(reply, dict) else None
-            return ExecResult(cmd, error=error or "refused by the app")
+            code = reply.get("error_code") if isinstance(reply, dict) else None
+            return ExecResult(
+                cmd, error=error or "refused by the app", error_code=code if isinstance(code, str) else None
+            )
         if cmd.verb in MUTATING:
             acked = s.clock.now()
             s.acted.append((acked, cmd.verb, cmd.raw))

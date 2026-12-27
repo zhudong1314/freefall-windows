@@ -108,6 +108,12 @@
    "kind": "doc",
    "path": "docs/handoff/W3.md",
    "note": "W3 audit: A/B/C/I detail, D-H plan"
+  },
+  {
+   "kind": "code",
+   "area": "blocked-input",
+   "commit": "uncommitted",
+   "note": "wire error_code (protocol schema + Rust split), brain matches the code only, repeat stop, done_nochange counter"
   }
  ],
  "open_issues": [
@@ -119,8 +125,8 @@
   "W3-I done: the ChatGPT plan is refused with a reason on Windows and its vendor is absent from the Windows settings table. The CLI-only path (freefall on macOS) still uses the Codex trust checks.",
   "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
   "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
-  "Local Linux full run has one environment-only failure: tests/test_pointer.py[broom... [::1]:1] sees OSError instead of ConnectionRefusedError when IPv6 loopback is unavailable. Windows CI passes it."
+  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
  ],
  "next_stage": "W3",
- "next_step": "W3-D: a third-party app taking the front mid-task. Windows already stops typing inside one line (keys::TypingWatch), so the gap is between lines and for clicks."
+ "next_step": "W3-D stage 1: refuse a keyboard/mouse line when the bound target app is not in front, reusing front_bundle()/_refocus_target; T1-T4 tests."
 }
