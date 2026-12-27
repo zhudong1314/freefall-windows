@@ -1,9 +1,10 @@
 # Windows build and tests. Manual runs only (Actions > Windows Build > Run
 # workflow). The development container is Linux, so Windows artifacts can only
 # come from here.
-# Three jobs: brain-tests (Python unit tests), rust-tests (the freefall-windows
-# crate), build (MSI, portable zip, SHA256SUMS, a 30 s smoke handshake, and
-# optionally the NSIS installer exe).
+# Four jobs: brain-tests (Python unit tests), speech-tests (the real local
+# speech model over the WAV fixtures, no stand-in), rust-tests (the
+# freefall-windows crate), build (NSIS setup exe, portable zip, SHA256SUMS and
+# a 30 s smoke launch).
 # Plain ASCII on purpose: scripts/ci/gate.py reads these files with the default
 # encoding, which is cp1252 on Windows.
 name: Windows Build
@@ -12,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "brain-only: Python tests only; tests-only: both test jobs; all: add packaging"
+        description: "brain-only: Python tests only; speech-only: add the real speech model; tests-only: brain and rust; all: everything plus packaging"
         type: choice
-        options: ["brain-only", "tests-only", "all"]
+        options: ["brain-only", "speech-only", "tests-only", "all"]
         default: "tests-only"
       build_exe:
         description: "With scope=all, also build the Tauri NSIS installer exe (slow, 10-30 min)"
@@ -66,9 +67,52 @@ jobs:
       - name: pytest
         run: python -m pytest -p no:cacheprovider -rs
 
+  speech-tests:
+    name: speech-tests
+    # The real model answers here: no fake server, no stub. whisper:small is the
+    # smallest pinned model (238 MB), cached so only the first run pays for it.
+    if: ${{ inputs.scope == 'speech-only' || inputs.scope == 'all' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Cache pip
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: pip-${{ runner.os }}-stt-${{ hashFiles('pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-
+
+      - name: Cache the speech model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: ~/.freefall/models
+          key: stt-whisper-small-${{ runner.os }}-v1
+
+      - name: Install the brain with the speech extra
+        run: python -m pip install --disable-pip-version-check -e ".[dev,local-stt]"
+
+      - name: The extra is really here
+        run: python -c "from freefall.audio import local_speech as s; print('runtime_available:', s.runtime_available()); print('python_supported:', s.python_supported()); assert s.runtime_available() and s.python_supported()"
+
+      - name: Real speech recognition over the WAV fixtures
+        env:
+          FREEFALL_STT_E2E: "1"
+        run: python -m pytest -p no:cacheprovider tests/test_speech_real_model.py -rs -v
+
+      - name: The rest of the speech tests with the extra installed
+        run: python -m pytest -p no:cacheprovider tests/test_local_speech.py tests/test_speech_model_storage.py tests/test_audio_cli.py tests/test_voice_e2e.py -rs
+
   rust-tests:
     name: rust-tests
-    if: ${{ inputs.scope != 'brain-only' }}
+    if: ${{ inputs.scope == 'tests-only' || inputs.scope == 'all' }}
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
