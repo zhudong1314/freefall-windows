@@ -170,6 +170,12 @@
    "area": "chinese-speech",
    "commit": "4a95775",
    "note": "sensevoice:small (istupakov/sensevoice-small-onnx rev 8c681e60, int8 243MB) on the existing onnx-asr 0.14.0 + onnxruntime stack; no sherpa-onnx; zh/en/yue/ja/ko hints, auto otherwise; zh WAV fixtures via Windows SAPI; Windows app model table + settings dropdown + README attribution (FunASR Model License v1.1, commercial use permitted)"
+  },
+  {
+   "kind": "real_hardware_acceptance",
+   "date": "2027-01-02",
+   "result": "all 7 checklist items pass",
+   "note": "user reports install, tray+overlay, voice transcription, WeChat clicks, double-Esc stop, UIPI downgrade hint and the %APPDATA% data dir all OK on w2-0.3.1 (which predates SenseVoice); Chinese voice on device to be re-tested with the next scope=all build; 30-min stability (W3-H) still pending after W4"
   }
  ],
  "open_issues": [
