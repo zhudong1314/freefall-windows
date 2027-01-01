@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "6c0edea",
+ "commit": "f205ecc",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -124,26 +124,45 @@
    "kind": "fix",
    "area": "protocol",
    "note": "error_code added to both Rust CommandResult structs (lib.rs is the live one; brain.rs a duplicate)"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53172190319,
+   "scope": "tests-only",
+   "commit": "f205ecc",
+   "conclusion": "success",
+   "detail": "brain-tests 17812 passed / 244 skipped / 0 failed (44m24s); rust-tests success; W1 merge acceptance green",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53172190319"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53165284968,
+   "scope": "tests-only",
+   "commit": "6c0edea",
+   "conclusion": "failure",
+   "detail": "brain-tests 7 failed and cancelled at 40 min timeout (88% progress); fixed in f205ecc",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53165284968"
   }
  ],
  "open_issues": [
-  "W3-D: a third-party app coming to the front mid-task still steals the following keys (real-machine). Not started.",
+  "W3-D: a third-party app coming to the front mid-task still steals the following keys (real-machine). Stage 1 hook kept; SessionBrain.off_target superseded by upstream keys_elsewhere; Windows client still reports only the target's own name (frontmost_for_wire).",
   "W3-E: the voice path needs network permission handling (the install has no permission prompt of its own). Not started.",
   "W3-F: device list and output-device switching in Settings. Not started.",
   "W3-G: WeChat and other Chinese apps: element map and click accuracy. Not started.",
   "W3-H: 30-minute stability run on real hardware. Needs W4 first.",
-  "W3-I done: the ChatGPT plan is refused with a reason on Windows and its vendor is absent from the Windows settings table. The CLI-only path (freefall on macOS) still uses the Codex trust checks.",
+  "W3-I merged: upstream 0.6.0 winacl implements the Windows ownership check (public #282), so chatgpt.ownership_issue() only refuses when the account identity cannot be read; the Windows app settings vendor table still omits chatgpt (tests/test_chatgpt_windows.py updated).",
   "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
   "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
-  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI).",
-  "W1: CI green run on w1-merge-base not obtained yet; GitHub Actions disabled on the fork until a maintainer re-enables them."
+  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
  ],
  "next_stage": "W3",
- "next_step": "Maintainer enables Actions on zhudong1314/freefall-windows, then: gh workflow run windows-build.yml --repo zhudong1314/freefall-windows --ref w1-merge-base -f scope=tests-only; record the green run id in PROGRESS.md/state.json.",
+ "next_step": "W1 merge of upstream 0.6.0 is DONE and green (run 53172190319, commit f205ecc). Continue W3 remaining items: real-hardware acceptance on Windows (tray/overlay/mic/Chinese STT/clicks/Esc/30-min run) and W3-D stage 2 (Windows client reporting the actual frontmost app) if wanted.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
-  "status": "code_done_ci_blocked",
-  "commit": "6c0edea",
+  "status": "ci_green",
+  "commit": "f205ecc",
   "pushed_branch": "w1-merge-base",
   "conflicts_resolved": "9 files / 23 blocks (union 12, embedded 7, superseded-by-upstream 4)",
   "local_checks": {
@@ -153,8 +172,18 @@
    "pytest_subset_affected": "pass (~150 tests)",
    "full_pytest": "not completed locally (too slow on this machine); an -x run stopped at tests/test_chatgpt_provider.py::test_login_status_runs_only_the_cli because sandbox env vars (LSBOX_*) leak into its whitelist; unrelated to the merge. CI brain-tests is the gate."
   },
-  "ci_run": null,
-  "blocker": "GitHub disabled Actions runs on this fork (banner: scale of GitHub Actions usage); workflow_dispatch returns HTTP 422 \"Actions has been disabled for this repository\". Needs maintainer to click Enable Actions on the repo Actions page, then dispatch windows-build.yml scope=tests-only on w1-merge-base.",
+  "ci_run": {
+   "run_id": 53172190319,
+   "workflow": "Windows Build",
+   "scope": "tests-only",
+   "branch": "w1-merge-base",
+   "commit": "f205ecc",
+   "conclusion": "success",
+   "brain_tests": "17812 passed, 244 skipped, 6 subtests passed in 2664.70s (0:44:24)",
+   "rust_tests": "success",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53172190319"
+  },
+  "blocker": null,
   "internal_lists": [
    "W1-SEAMS.md",
    "W1-REDUNDANCY.md"
@@ -163,7 +192,14 @@
   "notes": [
    "tests/test_done_verification.py two assertions updated to 0.6.0 no_effect semantics (upstream stricter rule wins).",
    "Deleted superseded whisper branch + two old test cases; upstream hint_languages tests cover zh-CN.",
-   "Full local Python suite is impractical here (~hours); affected-module subset green (~150 tests) and CI will run the whole suite once Actions is re-enabled."
+   "Full local Python suite is impractical here (~hours); affected-module subset green (~150 tests) and CI will run the whole suite once Actions is re-enabled.",
+   "CI run 53165284968 (commit 6c0edea) had 7 failures + timeout; all fixed in f205ecc and run 53172190319 is green."
+  ],
+  "post_ci_fixes": [
+   "Removed our SessionBrain.off_target override: upstream 0.6.0 keys_elsewhere covers Drive (fresh front report, stale_target refusal) and Background posts keys to the target process, so the blunt check falsely refused upstream tests. tests/test_off_target.py keeps the generic hook tests + a delegation assertion.",
+   "tests/test_chatgpt_windows.py rewritten for upstream winacl (Windows ACL ownership check, public #282); Windows settings vendor table still excludes chatgpt.",
+   "tests/test_doctor_local_servers.py expects 3 loopback probes (ollama, lmstudio, locmodel) and clears FREEFALL_LOCMODEL_BASE_URL.",
+   "brain-tests timeout-minutes 40 -> 75 because the full suite takes ~45 min on windows-latest (first W1 run was cancelled at 88%)."
   ]
  }
 }

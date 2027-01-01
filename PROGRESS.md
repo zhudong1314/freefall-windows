@@ -3,7 +3,7 @@
 > 本文件是跨窗口的唯一续传依据。每完成一步就更新，不靠对话记忆。
 > 细节在 `docs/handoff/`：`W1.md`（同步审计）、`W2.md`（打包审计）、`W3-input.md`（146 条 skip 的成因）。
 
-## W1 合并 base 0.6.0（分支 `w1-merge-base`，代码完成，CI 待重开 Actions）
+## W1 合并 base 0.6.0（分支 `w1-merge-base`，✅ 已完成，CI 绿）
 
 | 项 | 状态 | 证据 |
 |---|---|---|
@@ -14,13 +14,19 @@
 | Python 相关测试子集（done/blocked/off_target/canary/cli/client/protocol/providers/server/windows_*） | ✅ ~150 条 | 本地 `pytest` |
 | 版本号 0.6.0 统一 | ✅ | `pyproject.toml`、`tauri.conf.json`、`src-tauri/Cargo.toml`(+`Cargo.lock`)、`build-msi.ps1 -Version` |
 | 提交与推送 | ✅ | `6c0edea` → `origin/w1-merge-base` |
-| CI 绿色 run | ⛔ 未取得 | GitHub 已对该 fork 关闭 Actions 运行（页面横幅：“Workflows are not currently being run on this fork due to the scale of GitHub Actions usage. A repository maintainer can choose to re-enable these.”）；`gh workflow run` 与 REST dispatch 均 422 “Actions has been disabled for this repository”。**需维护者在仓库 Actions 页点击 Enable Actions 后重派 `scope=tests-only`** |
+| CI 绿色 run | ✅ | run **53172190319**（`f205ecc`，`tests-only`）：`brain-tests` **17812 passed / 244 skipped / 0 failed**（44m24s，上限已由 40 提到 75 分钟）；`rust-tests` success |
 
 裁决要点：
 - `loop.py` done 验证：保住上游 0.6.0 新流程，把自有 `stale → threshold = max(done_threshold, 0.8)` 嵌进 `low` 计算；上游更严的「第二次无变化 done 直接 `no_effect`」优先；`tests/test_done_verification.py` 两条同步改为 0.6.0 语义。
 - `local_speech.py` / `test_canary_language.py`：Whisper 语言提示让位上游 `hint_languages`（覆盖 `zh-CN→zh`、粤语、未知码回落），删掉被覆盖的旧分支与旧用例。
 - 其余：并集常数/属性/方法/导入；`cli.py` 的 Windows 非阻塞管道读取复用上游 `pipe_fd`/`read`；`dispatch.py` 的 `error_code` 与 `refusal_detail` 并存；`Disclosure.swift` 两处 = `isSelfHosted` 范围 + 上游 `localModelRecipient`。
 - 内部清单：根目录 `W1-SEAMS.md`（接缝）、`W1-REDUNDANCY.md`（可删/重复/让位留档），不入库。
+
+首跑 run 53165284968（`6c0edea`）`brain-tests` 7 failed 并在 88% 被 40 分钟上限掐断，已在 `f205ecc` 修复：
+- 让位上游（5 条）：删掉自有 `SessionBrain.off_target()` 覆写。0.6.0 的 `keys_elsewhere` 已在 Drive 且客户端报送 `frontmost_app` 时做同类检查（等新报告、按 stale_target 拒绝、提示前台 app 名），且明确 Background 按键直投目标进程不拦；自有的粗比对会在 Background 误拒（`test_issue_2595…`、`test_return_after_type_in_search_field` 四条）。通用 `Brain.off_target` 钩子 + `tests/test_off_target.py` 机制测试保留，第 5 条改为断言让位。
+- Windows ChatGPT 计划（1 条）：上游 0.6.0 用 `winacl` 实现了 Windows 文件安全描述符所有者检查（public #282），旧“Windows 永远拒绝、ownership checks are unavailable”前提作废；`tests/test_chatgpt_windows.py` 改为按 `winacl.current_user()` 断言新语义，设置页 vendor 表仍无 chatgpt。
+- 本地服务探测（1 条）：上游新测试不知道本仓库多出 `locmodel`（默认 `127.0.0.1:8686`）；`tests/test_doctor_local_servers.py` 的 loopback 计数 2 → 3 并补清 `FREEFALL_LOCMODEL_BASE_URL`。
+- 超时：整套 Python 测试在 Windows runner 需约 45 分钟，`brain-tests` `timeout-minutes` 40 → 75（`tests/test_ci_gate.py` 24 条自检通过）。
 
 ## 当前阶段
 
@@ -36,8 +42,8 @@
 | F 设备清单/输出设备切换 | 未做 | |
 | G 微信等中文 app 可操作性 | 未做 | |
 | H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
-| D 目标不在前台（阶段 1） | ✅ 代码 + 本地 5 条测试 | 发送前比对 `s.target_app` 与 `state["frontmost_app"]`；拒绝即一个字符不发；用户接管则停（`USER_TOOK_OVER`）；随后 done 需 0.8；`tests/test_off_target.py` |
-| I ChatGPT 套餐置灰 | ✅ CI 绿 | run **52053490537**；`ownership_issue()` 明说原因、`find_codex`/`accounts.find` 全 None；`tests/test_chatgpt_windows.py` |
+| D 目标不在前台（阶段 1） | ✅ 已被上游 0.6.0 接替（W1） | 原 `SessionBrain.off_target()` 覆写让位上游 `keys_elsewhere`（Drive 且客户端报 `frontmost_app` 时等新报告再拒，Background 直投目标进程不拦）；通用 `Brain.off_target` 钩子与 done 门槛 0.8 保留；`tests/test_off_target.py` 4 条机制测试 + 1 条让位断言 |
+| I ChatGPT 套餐置灰 | ✅ 部分被上游 0.6.0 更新（W1） | 上游 `winacl` 已实现 Windows 文件安全描述符所有者检查（public #282），`ownership_issue()` 仅在读不到账户身份时拒绝；Windows 设置页 vendor 表仍不含 chatgpt；`tests/test_chatgpt_windows.py` 两处断言已按新语义更新 |
 
 W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。
 
@@ -70,6 +76,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 ## CI 记录
 
 - workflow `Windows Build`，`workflow_dispatch` 手动触发，输入 `scope` / `build_exe`
+- **run 53172190319（`f205ecc`，`scope=tests-only`）→ 全绿**：`brain-tests` **17812 passed / 244 skipped / 0 failed**（44m24s）、`rust-tests` success；W1 合并验收通过
+- run 53165284968（`6c0edea`，`scope=tests-only`）→ 失败：`brain-tests` 7 failed + 跑到 88% 被 40 分钟上限取消；修复见 `f205ecc`
 - **run 51928138017（`54ce2f5`，`scope=all`）→ 全绿**：三个 job 全部 success，产物已发预发布
 - **run 52051886855（`80ddbcf`，`scope=speech-only`）→ speech-tests 绿**：`runtime_available: True`、真模型 `7 passed in 12.91s`、语音相关 4 个文件 `107 passed in 24.68s`
 - **run 52053490537（`9d8fb1d`，`scope=tests-only`）→ 全绿**：`brain-tests` **9086 passed / 153 skipped / 0 failed**（15m42s，比 W2 基线多 11 条新测试）、`rust-tests` success；覆盖 W3-A/B/C/I
@@ -94,9 +102,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
    → 需用户在 Windows 上跑第 1–8 条验收。
 2. **语音链路在 CI 里没跑**：CI 只装 `.[dev]`，`local-stt`（onnx-asr/numpy…）未装，有一条测试正是
    `could not import 'numpy'` 跳过。**中文识别目前零自动化证据**。
-3. **Windows 供应链缺口**：密钥目录的 POSIX 权限检查在 Windows 被跳过（3 条测试），ACL 等价检查未补；
-   `os.getuid` 让"ChatGPT 套餐"provider 在 Windows 不能跑（4 条测试，上游 issue #63）。
-4. **Codex 在 Windows 无受信任实现**（14 条测试跳过）。MVP 若不需要，写进"不支持项"。
+3. **Windows 供应链缺口**：密钥目录的 POSIX 权限检查在 Windows 被跳过（3 条测试），ACL 等价检查未补（W1 合入 0.6.0 后，ChatGPT 套餐的 Codex 信任检查已由上游 `winacl` 实现）。
+4. **Codex 在 Windows 无受信任实现**（14 条测试跳过）——W1 合入 0.6.0 后已由上游 `winacl` 实现（public #282），此条作废。
 5. **exe 未签名**：SmartScreen 会拦一次；签名不在 W0–W3 范围。
 6. **中文语音模型**：现有 `local_speech.py` 内置 `parakeet:v3` / `canary:180m-flash` 不含中文，
    任务书要求的 SenseVoice + sherpa-onnx 属于**补能力**，不是换运行时。
@@ -104,6 +111,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 8. 146 条 skip 的分类与处置建议见 `docs/handoff/W3-input.md`。
 
 ## 下一步第一件事（W3）
+
+> W1 合并 0.6.0 已在这一步之前完成并通过（`f205ecc` / run 53172190319）；以下为 W3 原计划。
 
 1. 用户下载 <https://github.com/zhudong1314/freefall-windows/releases/tag/w2-0.3.1>，
    先验第 1/2/3 条（安装不报错、便携解压即用、托盘+浮层出现），把 `%APPDATA%\com.freefall.windows\` 回传。
