@@ -93,6 +93,7 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 ## CI 记录
 
 - workflow `Windows Build`，`workflow_dispatch` 手动触发，输入 `scope` / `build_exe`
+- **run 53213657995（`32a8c01`，`scope=all`）→ 全绿**：四个 job 全部 success——`brain-tests` / `speech-tests`（真模型 11 passed）/ `rust-tests`（cargo test 172 passed + 全 workspace check + Tauri check）/ `build`（NSIS setup exe + 便携 zip + SHA256SUMS + 30 秒冒烟 `alive=True`）；含中文语音的 0.6.0 安装包已产出
 - **run 53187719479（`4a95775`，`scope=speech-only`）→ 全绿**：`speech-tests` 真模型（whisper:small + sensevoice:small）11 passed、语音 4 文件 146 passed；`brain-tests` 17823 passed / 248 skipped（46m38s）；中文语音合入验收通过
 - **run 53187746301（`4a95775`，临时分支 `w3-ci-tests`，`scope=tests-only`）→ 全绿**：`rust-tests` success（Tauri speech.rs/设置页改动）、`brain-tests` 17823 passed / 248 skipped（49m52s）
 - **run 53172190319（`f205ecc`，`scope=tests-only`）→ 全绿**：`brain-tests` **17812 passed / 244 skipped / 0 failed**（44m24s）、`rust-tests` success；W1 合并验收通过

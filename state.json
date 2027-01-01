@@ -176,6 +176,16 @@
    "date": "2027-01-02",
    "result": "all 7 checklist items pass",
    "note": "user reports install, tray+overlay, voice transcription, WeChat clicks, double-Esc stop, UIPI downgrade hint and the %APPDATA% data dir all OK on w2-0.3.1 (which predates SenseVoice); Chinese voice on device to be re-tested with the next scope=all build; 30-min stability (W3-H) still pending after W4"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53213657995,
+   "scope": "all",
+   "commit": "32a8c01",
+   "conclusion": "success",
+   "detail": "all four jobs green: brain-tests, speech-tests (real models 11 passed), rust-tests (cargo test 172 passed + workspace check + Tauri check), build (NSIS setup exe + portable zip + SHA256SUMS + smoke alive=True); this build ships the Chinese speech model sensevoice:small",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53213657995"
   }
  ],
  "open_issues": [
