@@ -44,7 +44,7 @@
 | H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
 | D 目标不在前台（阶段 1） | ✅ 已被上游 0.6.0 接替（W1） | 原 `SessionBrain.off_target()` 覆写让位上游 `keys_elsewhere`（Drive 且客户端报 `frontmost_app` 时等新报告再拒，Background 直投目标进程不拦）；通用 `Brain.off_target` 钩子与 done 门槛 0.8 保留；`tests/test_off_target.py` 4 条机制测试 + 1 条让位断言 |
 | I ChatGPT 套餐置灰 | ✅ 部分被上游 0.6.0 更新（W1） | 上游 `winacl` 已实现 Windows 文件安全描述符所有者检查（public #282），`ownership_issue()` 仅在读不到账户身份时拒绝；Windows 设置页 vendor 表仍不含 chatgpt；`tests/test_chatgpt_windows.py` 两处断言已按新语义更新 |
-| 中文语音（SenseVoice，W3 补能力） | 代码完成；本地真模型 11 passed；CI 待跑（本轮） | 选型结论见下节；`sensevoice:small`（243 MB，int8，固定 revision + 每文件 SHA-256）；本地 `FREEFALL_STT_E2E=1` 真转写通过 |
+| 中文语音（SenseVoice，W3 补能力） | ✅ CI 绿 | run **53187719479**（`4a95775`，speech-only）：`speech-tests` 真模型 **11 passed**（whisper:small + sensevoice:small 各自钉哈希安装后真转写）+ 语音 4 文件 **146 passed**；run **53187746301**（同提交临时分支）：`rust-tests` success（Tauri `speech.rs` 模型表 + 设置页改动编译/单测通过）；选型结论见下节 |
 
 W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。
 
@@ -63,6 +63,7 @@ W3-B 的实质：找到真洞——"动作无变化"被拒后，系统邀请模�
 - Windows 界面最小同步（不重写界面）：`clients/windows-app/src-tauri/src/speech.rs` 的 `MODELS` 首项加 `sensevoice:small`（243 MB，`best_ready()` 优先选中）、`ui/index.html` 语音下拉加一项、`ui/app.js` 标签按 spec 显示；README 语音表加一行。
 - 测试：`tests/test_speech_real_model.py` 新增中文安装哈希、中文转写（带 zh 提示与空提示/auto）、中文停止词 `is_stop`、中文安静/咳嗽不含指令词；`tests/test_canary_language.py` 新增 SenseVoice 语言提示与加载参数断言；`tests/test_speech_fallback.py` 更新中文回退排序断言；`tests/fixtures/voice/zh_open_type.wav`（"打开记事本"）与 `zh_stop.wav`（"停止"）为 16 kHz 单声道 16-bit，用本机 Windows SAPI 中文语音合成后重采样生成。
 - 本地证据（真模型、非 mock）：`FREEFALL_STT_E2E=1 python -m pytest tests/test_speech_real_model.py -rs -v` → **11 passed in 20.97s**；实际转写：`zh_open_type` → "打开记事本。"（`zh` 与空提示均同）、`zh_stop` → "停止。"（`is_stop=True`）、静音 → "我。"、咳嗽 → "被。"（均不含指令词）。
+- **CI 证据**：run **53187719479**（`4a95775`，speech-only）→ 全绿：`speech-tests` `runtime_available: True`、真模型 **11 passed in 22.83s**、语音 4 文件 **146 passed in 39.14s**；`brain-tests` **17823 passed / 248 skipped / 0 failed**（46m38s）。run **53187746301**（同提交，临时分支 `w3-ci-tests`，tests-only）→ 全绿：`rust-tests` success、`brain-tests` 17823 passed / 248 skipped（49m52s）。
 - CI：`speech-tests` 缓存键更新为 `stt-whisper-small-sensevoice-small-${runner.os}-v1`，首次跑会一并缓存两个真模型。
 
 ## 历史（已完成窗口）
@@ -92,6 +93,8 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 ## CI 记录
 
 - workflow `Windows Build`，`workflow_dispatch` 手动触发，输入 `scope` / `build_exe`
+- **run 53187719479（`4a95775`，`scope=speech-only`）→ 全绿**：`speech-tests` 真模型（whisper:small + sensevoice:small）11 passed、语音 4 文件 146 passed；`brain-tests` 17823 passed / 248 skipped（46m38s）；中文语音合入验收通过
+- **run 53187746301（`4a95775`，临时分支 `w3-ci-tests`，`scope=tests-only`）→ 全绿**：`rust-tests` success（Tauri speech.rs/设置页改动）、`brain-tests` 17823 passed / 248 skipped（49m52s）
 - **run 53172190319（`f205ecc`，`scope=tests-only`）→ 全绿**：`brain-tests` **17812 passed / 244 skipped / 0 failed**（44m24s）、`rust-tests` success；W1 合并验收通过
 - run 53165284968（`6c0edea`，`scope=tests-only`）→ 失败：`brain-tests` 7 failed + 跑到 88% 被 40 分钟上限取消；修复见 `f205ecc`
 - **run 51928138017（`54ce2f5`，`scope=all`）→ 全绿**：三个 job 全部 success，产物已发预发布
@@ -116,8 +119,7 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 
 1. **托盘/浮层/麦克风/中文识别/点击/Esc/30 分钟均未经真机验证**。CI 无桌面，只能证明进程活着。
    → 需用户在 Windows 上跑第 1–8 条验收。
-2. **语音链路在 CI 里没跑**：CI 只装 `.[dev]`，`local-stt`（onnx-asr/numpy…）未装，有一条测试正是
-   `could not import 'numpy'` 跳过。**中文识别目前零自动化证据**。
+2. **语音链路在 CI 里没跑**：已解决——`speech-tests` job 装 `.[dev,local-stt]` 真跑模型（W3-A run 52051886855；中文语音 run 53187719479，whisper:small + sensevoice:small 双模型真转写全绿）。托盘/浮层/点击/Esc 仍需真机验收。
 3. **Windows 供应链缺口**：密钥目录的 POSIX 权限检查在 Windows 被跳过（3 条测试），ACL 等价检查未补（W1 合入 0.6.0 后，ChatGPT 套餐的 Codex 信任检查已由上游 `winacl` 实现）。
 4. **Codex 在 Windows 无受信任实现**（14 条测试跳过）——W1 合入 0.6.0 后已由上游 `winacl` 实现（public #282），此条作废。
 5. **exe 未签名**：SmartScreen 会拦一次；签名不在 W0–W3 范围。
@@ -127,12 +129,13 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 
 ## 下一步第一件事（W3）
 
-> W1 合并 0.6.0 已在这一步之前完成并通过（`f205ecc` / run 53172190319）；以下为 W3 原计划。
+> W1 合并 0.6.0（run 53172190319）与中文语音 `sensevoice:small`（run 53187719479 / 53187746301）均已完成并通过。
+> 用户已回传真机验收"验完了"；下一步按真机证据推进 W3-G/E/F/D 阶段 2。
+> 注意：w2-0.3.1 预发布构建于中文语音合入之前，**不含 SenseVoice**——要在真机测中文识别需先跑一次 `scope=all` 出新安装包。
 
-1. 用户下载 <https://github.com/zhudong1314/freefall-windows/releases/tag/w2-0.3.1>，
-   先验第 1/2/3 条（安装不报错、便携解压即用、托盘+浮层出现），把 `%APPDATA%\com.freefall.windows\` 回传。
-2. 我这边并行：给 CI 装 `local-stt` 让语音链路跑起来；补密钥目录的 Windows ACL 检查；
-   决定 ChatGPT 套餐 provider 在 Windows 上是"置灰"还是"修通"。
+1. 收集用户真机验收明细（清单 1–7 各项结果、微信点击是否准/是否抢鼠标、`%APPDATA%\com.freefall.windows\` 内容）。
+2. 触发 `scope=all` 构建含 SenseVoice 的新安装包，供用户在真机复测中文语音（托盘浮层 + 按住说话出中文字）。
+3. 按真机证据推进 W3-G（中文 app 元素表与点击适配）、E/F、D 阶段 2——只做证明确有痛点的。
 
 ## 关键决策
 

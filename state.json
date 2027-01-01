@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "f205ecc",
+ "commit": "4a95775",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -144,6 +144,32 @@
    "conclusion": "failure",
    "detail": "brain-tests 7 failed and cancelled at 40 min timeout (88% progress); fixed in f205ecc",
    "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53165284968"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53187719479,
+   "scope": "speech-only",
+   "commit": "4a95775",
+   "conclusion": "success",
+   "detail": "speech-tests: real whisper:small + sensevoice:small over the WAV fixtures 11 passed in 22.83s, four speech files 146 passed in 39.14s; brain-tests 17823 passed / 248 skipped / 0 failed (46m38s); Chinese speech (sensevoice:small) acceptance green",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53187719479"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53187746301,
+   "scope": "tests-only",
+   "commit": "4a95775",
+   "conclusion": "success",
+   "detail": "rust-tests success (Tauri speech.rs model table + settings UI changes compile and pass); brain-tests 17823 passed / 248 skipped (49m52s); run on temp branch w3-ci-tests in parallel with the speech-only run",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53187746301"
+  },
+  {
+   "kind": "code",
+   "area": "chinese-speech",
+   "commit": "4a95775",
+   "note": "sensevoice:small (istupakov/sensevoice-small-onnx rev 8c681e60, int8 243MB) on the existing onnx-asr 0.14.0 + onnxruntime stack; no sherpa-onnx; zh/en/yue/ja/ko hints, auto otherwise; zh WAV fixtures via Windows SAPI; Windows app model table + settings dropdown + README attribution (FunASR Model License v1.1, commercial use permitted)"
   }
  ],
  "open_issues": [
@@ -158,7 +184,7 @@
   "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
  ],
  "next_stage": "W3",
- "next_step": "W1 merge of upstream 0.6.0 is DONE and green (run 53172190319, commit f205ecc). Continue W3 remaining items: real-hardware acceptance on Windows (tray/overlay/mic/Chinese STT/clicks/Esc/30-min run) and W3-D stage 2 (Windows client reporting the actual frontmost app) if wanted.",
+ "next_step": "Chinese speech (sensevoice:small) merged and CI-green (runs 53187719479 speech-only and 53187746301 tests-only, commit 4a95775). User reports the 7-item real-hardware checklist is done; collect the details (per-item results, WeChat click accuracy, %APPDATA% dump) and drive W3-G/E/F/D stage 2 only for proven pain points. Note: the w2-0.3.1 prerelease predates SenseVoice; trigger scope=all for a new installer before the user re-tests Chinese voice on the device.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
