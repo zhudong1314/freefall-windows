@@ -164,7 +164,7 @@ def test_doctor_preserves_the_missing_runtime_reason(runtime, monkeypatch, reaso
     runtime.load_model.assert_not_called()
 
 
-@pytest.mark.parametrize("spec", ["whisper:small", "whisper:turbo", "parakeet:v3", "fake:fixture"])
+@pytest.mark.parametrize("spec", ["whisper:small", "whisper:turbo", "sensevoice:small", "parakeet:v3", "fake:fixture"])
 def test_models_without_a_fixed_language_list_get_no_canary_warning(runtime, spec):
     cfg = Config(provider="fake:demo", decider="local", stt=spec, stt_language="ja-JP")
     _, fix = cli.voice_check(cfg)
@@ -197,6 +197,32 @@ def test_preloaded_model_does_not_keep_another_requests_language(runtime):
 def test_parakeet_keeps_its_own_language_detection(runtime):
     recognize("parakeet:v3", "fr")
     assert "language" not in runtime.load_model.return_value.recognize.call_args.kwargs
+
+
+@pytest.mark.parametrize(
+    "hint,expected",
+    [
+        ("zh-CN", "zh"),
+        ("zh", "zh"),
+        ("yue", "yue"),
+        ("en", "en"),
+        ("ja-JP", "ja"),
+        ("ko", "ko"),
+        ("fr", None),
+        ("auto", None),
+        ("", None),
+    ],
+)
+def test_sensevoice_gets_each_supported_language_and_lets_the_rest_detect(runtime, hint, expected):
+    assert recognize("sensevoice:small", hint) == "test"
+    assert runtime.load_model.return_value.recognize.call_args.kwargs.get("language") == expected
+
+
+def test_sensevoice_loads_the_sensevoice_adapter_with_its_int8_weights(runtime):
+    recognize("sensevoice:small", "zh")
+    args, kwargs = runtime.load_model.call_args
+    assert args[0] == "sensevoice" and str(args[1]).endswith("sensevoice-small-int8")
+    assert kwargs["quantization"] == "int8" and kwargs["providers"] == ["CPUExecutionProvider"]
 
 
 # Settings > Voice > Language (BrainLaunch.Voice.languages); "" is Detect automatically.

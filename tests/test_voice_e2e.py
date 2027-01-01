@@ -52,7 +52,9 @@ def pcm24(name):
 # ------------------------------------------------------------ unit checks
 def test_fixtures_are_small_mono_16k():
     files = sorted(FIX.glob("*.wav"))
-    assert {p.stem for p in files} == set(RECORDED)
+    # The zh_* fixtures are transcribed by the real sensevoice:small in
+    # test_speech_real_model.py; the fake Whisper server never plays them.
+    assert {p.stem for p in files} == set(RECORDED) | {"zh_open_type", "zh_stop"}
     assert sum(p.stat().st_size for p in files) < 600_000
     for p in files:
         pcm, rate = read_wav(p)

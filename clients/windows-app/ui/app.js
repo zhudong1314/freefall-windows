@@ -485,7 +485,8 @@ async function loadSpeech() {
   box.innerHTML = "";
   for (const m of models) {
     const row = el("div", "model-row");
-    row.appendChild(el("span", "name", tr(m.label, m.spec === "whisper:turbo" ? "Whisper Turbo · 1.1 GB" : "Whisper Small · 250 MB")));
+    const labelEn = m.spec === "whisper:turbo" ? "Whisper Turbo · 1.1 GB" : m.spec === "sensevoice:small" ? "SenseVoice · Chinese, 243 MB" : "Whisper Small · 250 MB";
+    row.appendChild(el("span", "name", tr(m.label, labelEn)));
     if (m.ready) {
       row.appendChild(el("span", "ok", tr("✓ 已安装", "✓ Installed")));
     } else {

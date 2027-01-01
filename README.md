@@ -457,10 +457,11 @@ Speech-to-text (`--stt`) for push to talk: `openai:gpt-4o-mini-transcribe` by de
 |---|---|---|
 | `parakeet:v3` | 670 MB | recommended, 25 European languages |
 | `canary:180m-flash` | 580 MB | English, French, German or Spanish, selected with `stt_language` or your system preference |
+| `sensevoice:small` | 243 MB | Chinese first (also Cantonese, English, Japanese, Korean); detects the language when `stt_language` is empty |
 | `whisper:small` | 250 MB | 99 languages, weaker on single words |
 | `whisper:turbo` | 1.1 GB | 99 languages, slow on Intel Macs |
 
-In the app, download and pick one in Settings > Voice. From the command line: `freefall speech-model install parakeet:v3`, then `freefall serve --stt parakeet:v3`. The speech engine (ONNX Runtime, about 121 MB) comes with Freefall.dmg; a source install adds it when its Python is 3.12 or 3.13 (`make app`, or `pip install -e '.[local-stt]'`). Nothing installs Python packages later: Settings > Voice only downloads the model. While a model here is in use, your voice stays on this Mac and Live mode stays off. Files come from Hugging Face, pinned to a revision and checked by SHA-256; a copy already downloaded by Handy is reused. After that, transcription is offline. Parakeet and Canary are by NVIDIA (CC BY 4.0), Whisper by OpenAI; the ONNX files are by istupakov and onnx-community.
+In the app, download and pick one in Settings > Voice. From the command line: `freefall speech-model install parakeet:v3`, then `freefall serve --stt parakeet:v3`. The speech engine (ONNX Runtime, about 121 MB) comes with Freefall.dmg; a source install adds it when its Python is 3.12 or 3.13 (`make app`, or `pip install -e '.[local-stt]'`). Nothing installs Python packages later: Settings > Voice only downloads the model. While a model here is in use, your voice stays on this Mac and Live mode stays off. Files come from Hugging Face, pinned to a revision and checked by SHA-256; a copy already downloaded by Handy is reused. After that, transcription is offline. Parakeet and Canary are by NVIDIA (CC BY 4.0), Whisper by OpenAI, SenseVoice by Alibaba (FunASR Model License v1.1, commercial use permitted: the model keeps the SenseVoiceSmall name and credits its source); the ONNX files are by istupakov and onnx-community.
 
 Before downloading or copying a speech model, the installer checks whether the missing files fit on the destination drive. If space is short, it reports the minimum number of bytes to free. Replacing existing files may need additional temporary space.
 

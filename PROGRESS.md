@@ -44,10 +44,26 @@
 | H 30 分钟稳定性 | 未做（需 W4 完后真机跑） | |
 | D 目标不在前台（阶段 1） | ✅ 已被上游 0.6.0 接替（W1） | 原 `SessionBrain.off_target()` 覆写让位上游 `keys_elsewhere`（Drive 且客户端报 `frontmost_app` 时等新报告再拒，Background 直投目标进程不拦）；通用 `Brain.off_target` 钩子与 done 门槛 0.8 保留；`tests/test_off_target.py` 4 条机制测试 + 1 条让位断言 |
 | I ChatGPT 套餐置灰 | ✅ 部分被上游 0.6.0 更新（W1） | 上游 `winacl` 已实现 Windows 文件安全描述符所有者检查（public #282），`ownership_issue()` 仅在读不到账户身份时拒绝；Windows 设置页 vendor 表仍不含 chatgpt；`tests/test_chatgpt_windows.py` 两处断言已按新语义更新 |
+| 中文语音（SenseVoice，W3 补能力） | 代码完成；本地真模型 11 passed；CI 待跑（本轮） | 选型结论见下节；`sensevoice:small`（243 MB，int8，固定 revision + 每文件 SHA-256）；本地 `FREEFALL_STT_E2E=1` 真转写通过 |
 
 W3-A 的实质：`test_voice_e2e.py` 用假 Whisper 服务器，从未证明真识别器能出字。新增 `tests/test_speech_real_model.py`：真下载 `whisper:small`（按 revision + 每文件 SHA-256 校验），真转写 WAV 夹具并断言 `clean_transcript` 后仍含关键词、`en_stop`/`fr_stop` 能到 `is_stop`、静音与咳嗽不含任何指令词。开关 `FREEFALL_STT_E2E=1`，CI 新增 `speech-tests` job（缓存 `~/.freefall/models`）。
 
 W3-B 的实质：找到真洞——"动作无变化"被拒后，系统邀请模型只回 `done`（#624 契约），而模型的点击被 UIPI 拦下时也能这样蒙过去。修法：这种"无动作 done"要求更高置信度（0.8），#624 的已完成任务仍能正常 done。
+
+### W3 补能力：中文语音（SenseVoice）选型结论
+
+**结论：不引 sherpa-onnx，沿用现有 onnx-asr + onnxruntime 路径，只升 onnx-asr 0.13.0 → 0.14.0。**
+
+依据：
+- onnx-asr 0.13.0 没有 SenseVoice 适配器；0.14.0（MIT，纯 Python wheel，依赖仍只有 `numpy>=1.23.5`）内置 `SenseVoice`（`model_type: sensevoice`），本地文件只需 `model.int8.onnx` + `vocab.txt` + `config.json`，语言槽 `auto/zh/en/yue/ja/ko`，每句可传 `language`，`itn` 默认开启（输出标点）。
+- 完全复用现有 `local_speech.py`：`install()`/`installed()`/`_verified_file()`/`Model.transcribe()` 不变；`sensevoice:small` 走同一 `freefall speech-model install <spec>` 与离线 SHA-256 校验；未新增依赖、未换底座、未改 `stt.py` / `vad.py` / `utterance.py` 契约（`clean_transcript`、`is_stop` 原样生效，VAD 门保留）。
+- 模型：`istupakov/sensevoice-small-onnx` rev `8c681e60a8db3775512a35ae84c2b84266ab826e`，int8 权重 242,918,783 字节；`vocab.txt` 与 `config.json` 各自钉 SHA-256。
+- 语言提示按上游 `hint_languages` 语义：`zh/en/yue/ja/ko` 逐句传 `language`；空/其它语言回落模型默认 `auto`（与 parakeet 同为 `languages=()` 自检测；`_knows` 另认这 5 个语言码，中文回退排序把 SenseVoice 排在 Whisper 前）。`language_fallback` 不触发 Canary 式固定语言警告。
+- 许可（如实记录的边界）：onnx-asr MIT；SenseVoice 权重为阿里巴巴 **FunASR Model Open Source License v1.1**（非 OSI，不在严格 MIT/Apache-2.0/BSD 白名单内）。官方 `MODEL_LICENSE.md` 明确允许商用、可修改与随安装包再分发，要求署名并保留 SenseVoiceSmall 名称；已在 README 语音表注明。若必须严格限于 MIT/Apache-2.0/BSD，则此模型不可用，需退回人工裁决。
+- Windows 界面最小同步（不重写界面）：`clients/windows-app/src-tauri/src/speech.rs` 的 `MODELS` 首项加 `sensevoice:small`（243 MB，`best_ready()` 优先选中）、`ui/index.html` 语音下拉加一项、`ui/app.js` 标签按 spec 显示；README 语音表加一行。
+- 测试：`tests/test_speech_real_model.py` 新增中文安装哈希、中文转写（带 zh 提示与空提示/auto）、中文停止词 `is_stop`、中文安静/咳嗽不含指令词；`tests/test_canary_language.py` 新增 SenseVoice 语言提示与加载参数断言；`tests/test_speech_fallback.py` 更新中文回退排序断言；`tests/fixtures/voice/zh_open_type.wav`（"打开记事本"）与 `zh_stop.wav`（"停止"）为 16 kHz 单声道 16-bit，用本机 Windows SAPI 中文语音合成后重采样生成。
+- 本地证据（真模型、非 mock）：`FREEFALL_STT_E2E=1 python -m pytest tests/test_speech_real_model.py -rs -v` → **11 passed in 20.97s**；实际转写：`zh_open_type` → "打开记事本。"（`zh` 与空提示均同）、`zh_stop` → "停止。"（`is_stop=True`）、静音 → "我。"、咳嗽 → "被。"（均不含指令词）。
+- CI：`speech-tests` 缓存键更新为 `stt-whisper-small-sensevoice-small-${runner.os}-v1`，首次跑会一并缓存两个真模型。
 
 ## 历史（已完成窗口）
 
@@ -105,8 +121,7 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 3. **Windows 供应链缺口**：密钥目录的 POSIX 权限检查在 Windows 被跳过（3 条测试），ACL 等价检查未补（W1 合入 0.6.0 后，ChatGPT 套餐的 Codex 信任检查已由上游 `winacl` 实现）。
 4. **Codex 在 Windows 无受信任实现**（14 条测试跳过）——W1 合入 0.6.0 后已由上游 `winacl` 实现（public #282），此条作废。
 5. **exe 未签名**：SmartScreen 会拦一次；签名不在 W0–W3 范围。
-6. **中文语音模型**：现有 `local_speech.py` 内置 `parakeet:v3` / `canary:180m-flash` 不含中文，
-   任务书要求的 SenseVoice + sherpa-onnx 属于**补能力**，不是换运行时。
+6. **中文语音模型**：已接入 `sensevoice:small`（SenseVoice 语言槽 zh/en/yue/ja/ko，int8 243 MB，走现有 onnx-asr 0.14.0 + onnxruntime，不引 sherpa-onnx）。本地真转写通过（11 passed）；许可边界与署名义务见上节。
 7. `build-msi.ps1 -Version` 默认值仍是旧的（不参与交付，无影响）。
 8. 146 条 skip 的分类与处置建议见 `docs/handoff/W3-input.md`。
 

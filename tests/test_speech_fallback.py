@@ -281,11 +281,15 @@ def test_models_that_detect_the_language_keep_their_place_only_for_languages_the
     monkeypatch.setattr(local_speech, "problem", lambda spec: None)
     _token_files({"whisper:small": '{"<|zh|>":1,"<|de|>":2}', "whisper:turbo": "[1, 2"})
     assert local_speech.downloaded(language_hint="de") == "parakeet:v3"
-    assert local_speech.downloaded(language_hint="zh") == "whisper:small"
+    # SenseVoice knows Chinese without a token file and comes before Whisper.
+    assert local_speech.downloaded(language_hint="zh") == "sensevoice:small"
     assert local_speech.downloaded(language_hint="invalid language") == "parakeet:v3"
+    assert local_speech.downloaded(exclude="sensevoice:small", language_hint="zh") == "whisper:small"
     # A missing or broken token file is no match, never an error that would
     # replace the configured speech's own.
-    assert local_speech.downloaded(exclude="whisper:small", language_hint="zh") == "parakeet:v3"
+    assert (
+        local_speech.downloaded(exclude={"sensevoice:small", "whisper:small"}, language_hint="zh") == "parakeet:v3"
+    )
 
 
 def test_the_app_side_contract_is_in_the_protocol_doc():

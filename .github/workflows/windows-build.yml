@@ -69,8 +69,9 @@ jobs:
 
   speech-tests:
     name: speech-tests
-    # The real model answers here: no fake server, no stub. whisper:small is the
-    # smallest pinned model (238 MB), cached so only the first run pays for it.
+    # The real models answer here: no fake server, no stub. whisper:small (238 MB)
+    # and sensevoice:small for Chinese (243 MB) are cached so only the first run
+    # pays for them.
     if: ${{ inputs.scope == 'speech-only' || inputs.scope == 'all' }}
     runs-on: windows-latest
     timeout-minutes: 30
@@ -94,7 +95,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: ~/.freefall/models
-          key: stt-whisper-small-${{ runner.os }}-v1
+          key: stt-whisper-small-sensevoice-small-${{ runner.os }}-v1
 
       - name: Install the brain with the speech extra
         run: python -m pip install --disable-pip-version-check -e ".[dev,local-stt]"

@@ -1,4 +1,4 @@
-//! On-device speech-to-text: Whisper models the brain runs with ONNX Runtime
+//! On-device speech-to-text: models the brain runs with ONNX Runtime
 //! (the `local-stt` extra it ships with). The models are downloaded once by
 //! the brain itself (`freefall speech-model install`), each file checked
 //! against its pinned SHA-256, optionally through a Hugging Face mirror for
@@ -18,8 +18,20 @@ pub struct LocalModel {
     pub size_mb: u32,
 }
 
-/// The models offered for Chinese (Whisper is multilingual), best first.
+/// The models offered for Chinese (SenseVoice is Chinese-first; Whisper is
+/// multilingual), best first.
 pub const MODELS: &[LocalModel] = &[
+    LocalModel {
+        spec: "sensevoice:small",
+        folder: "sensevoice-small-int8",
+        files: &[
+            ("config.json", 349),
+            ("vocab.txt", 315894),
+            ("model.int8.onnx", 242918783),
+        ],
+        label: "SenseVoice 中文（推荐，243 MB）",
+        size_mb: 243,
+    },
     LocalModel {
         spec: "whisper:turbo",
         folder: "whisper-large-v3-turbo-quantized",
@@ -208,7 +220,10 @@ mod tests {
     #[test]
     fn a_model_is_ready_only_with_every_file_at_its_size() {
         let root = std::env::temp_dir().join(format!("ff-speech-{}", std::process::id()));
-        let m = &MODELS[1];
+        let m = MODELS
+            .iter()
+            .find(|m| m.spec == "whisper:small")
+            .expect("whisper:small is offered");
         let dir = root.join(m.folder);
         std::fs::create_dir_all(&dir).unwrap();
         // SAFETY: only this test reads FREEFALL_MODELS_DIR.

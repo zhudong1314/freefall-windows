@@ -1,7 +1,8 @@
 """Speech-to-text on this computer: a small catalog of open models, run by
 ONNX Runtime on the CPU through onnx-asr.
 
-Specs: `parakeet:v3`, `canary:180m-flash`, `whisper:small`, `whisper:turbo`.
+Specs: `parakeet:v3`, `canary:180m-flash`, `sensevoice:small`, `whisper:small`,
+`whisper:turbo`.
 A model is fetched once with `freefall speech-model install <spec>`, pinned to
 one revision and checked against the hashes below. After that nothing leaves
 the machine to transcribe.
@@ -132,6 +133,26 @@ MODELS = {
         "nemo-conformer-aed",
         "mix",
         ("en", "de", "es", "fr"),
+    ),
+    # Chinese-first (zh, yue, en, ja, ko) and small enough for a laptop CPU.
+    # SenseVoice detects the language itself when no supported hint is given.
+    # Weights: Alibaba FunASR (commercial use permitted, see README);
+    # int8 ONNX export by istupakov.
+    "sensevoice:small": LocalModel(
+        "sensevoice-small-int8",
+        "istupakov/sensevoice-small-onnx",
+        "8c681e60a8db3775512a35ae84c2b84266ab826e",
+        {
+            "config.json": ("config.json", 349, "b653edb3d6b345913a2685f0e74d9e4b41fddc39047fe907e1030cca85fe0255"),
+            "vocab.txt": ("vocab.txt", 315894, "55941f4d8b6cc97ff3381bf995f26b1710b242ac6f941ef211f744dad225c8d4"),
+            "model.int8.onnx": (
+                "model.int8.onnx",
+                242918783,
+                "4d3ff33a575e6a36af06fcd9746a68039d11022c18162ee51a9c83afb64aa2e5",
+            ),
+        },
+        "sensevoice",
+        "int8",
     ),
     "whisper:small": LocalModel(
         "whisper-small-quantized",
@@ -264,6 +285,8 @@ def problem(spec: str) -> str | None:
 # Parakeet detects these languages itself and takes no language option.
 # https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 _PARAKEET_V3_LANGUAGES = frozenset("en es fr de bg hr cs da nl et fi el hu it lv lt mt pl pt ro sk sl sv ru uk".split())
+# SenseVoice's language slots minus "auto" and "nospeech" (config.json).
+_SENSEVOICE_LANGUAGES = frozenset(("zh", "en", "yue", "ja", "ko"))
 
 
 def _whisper_languages(spec: str) -> set[str]:
@@ -278,6 +301,8 @@ def _whisper_languages(spec: str) -> set[str]:
 def _knows(spec: str, code: str) -> bool:
     model = MODELS[spec]
     if code in model.languages or (spec == "parakeet:v3" and code in _PARAKEET_V3_LANGUAGES):
+        return True
+    if spec == "sensevoice:small" and code in _SENSEVOICE_LANGUAGES:
         return True
     if model.kind != "whisper":
         return False
@@ -552,6 +577,10 @@ class Model:
         # carry one <|xx|> token per language they know (Turbo adds <|yue|>);
         # onnx-asr refuses a code without one, so any other hint detects.
         self.hint_languages = set(m.languages)
+        if m.kind == "sensevoice":
+            # Per-utterance language slots; anything else detects the language
+            # (config.json default_language: auto).
+            self.hint_languages = set(_SENSEVOICE_LANGUAGES)
         if m.kind == "whisper":
             self.hint_languages = _whisper_languages(spec)
         self.asr = onnx_asr.load_model(
