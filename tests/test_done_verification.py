@@ -62,11 +62,10 @@ def test_a_done_from_another_app_is_never_reported_as_done():
     assert '"Google Chrome" is not in front (the frontmost app is "Safari")' in told
 
 
-def test_a_done_alone_after_an_action_that_changed_nothing_needs_more_than_the_usual_verdict():
-    # The click posted but no client frame followed, so the screen shows no
-    # effect of it. The refusal invites a bare done (the task may have been
-    # complete already, #624), and the model can then claim it worked: that
-    # claim must clear a higher bar than a done whose action was seen.
+def test_a_second_done_with_nothing_changed_ends_the_task_as_not_done():
+    # The first refusal (which changed nothing on screen) invites a bare
+    # done (#624); a second done with the screen still unchanged ends the
+    # task as no_effect in 0.6.0 whatever a step_done verdict would say.
     scripts = ['click 10 10\ndone "clicked it"\n', 'done "clicked it"\n']
     decider = FrameRecorder({"risk": 0, "step_done": 0.6})
     brain, provider, backend, _ = make(
@@ -74,15 +73,14 @@ def test_a_done_alone_after_an_action_that_changed_nothing_needs_more_than_the_u
     )
     brain.cfg.dry_run = False
     result = asyncio.run(brain.run("click it"))
-    assert result.status == "unverified", result.status
+    assert result.status == "no_effect", result.status
     assert "changed nothing on screen" in provider.calls[1]["messages"][1].content
-    assert "< 0.80" in (result.error or ""), result.error
+    assert "the task was not done" in (result.error or ""), result.error
 
 
-def test_a_done_alone_after_an_action_that_changed_nothing_still_ends_a_completed_task():
-    # #624: the task was already complete before the click. A confident
-    # verdict still ends it as done, so the higher bar tightens the claim
-    # without refusing a finished task.
+def test_a_second_done_without_a_change_is_not_saved_by_a_confident_verdict():
+    # 0.6.0's no_effect rule is stricter than the W3-B higher bar: even a
+    # step_done score above it does not save a second done with no change.
     scripts = ['click 10 10\ndone "submitted"\n', 'done "already submitted"\n']
     decider = FrameRecorder({"risk": 0, "step_done": 0.95})
     brain, provider, backend, _ = make(
@@ -90,7 +88,8 @@ def test_a_done_alone_after_an_action_that_changed_nothing_still_ends_a_complete
     )
     brain.cfg.dry_run = False
     result = asyncio.run(brain.run("submit the form"))
-    assert result.status == "done" and result.summary == "already submitted"
+    assert result.status == "no_effect", result.status
+    assert "changed nothing on screen" in (result.error or ""), result.error
 
 
 def test_a_done_the_pixel_judge_rejects_is_not_reported_as_done():

@@ -1215,7 +1215,7 @@ dependencies = [
 
 [[package]]
 name = "freefall-desktop"
-version = "0.3.1"
+version = "0.6.0"
 dependencies = [
  "cpal",
  "freefall-client-core",
