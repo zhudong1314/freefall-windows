@@ -78,7 +78,7 @@ def test_local_servers_sends_bearer_auth_when_ollama_api_key_is_set(monkeypatch)
 
 def test_local_servers_give_a_slow_loopback_list_time_but_keep_closed_ports_and_remotes_fast(monkeypatch):
     # public #1838: Ollama with ~200 models sends /v1/models in over 2 s.
-    for vendor in ("ollama", "lmstudio", "vllm"):
+    for vendor in ("ollama", "lmstudio", "vllm", "locmodel"):
         monkeypatch.delenv(f"FREEFALL_{vendor.upper()}_BASE_URL", raising=False)
     seen: dict[str, dict] = {}
 
@@ -91,7 +91,8 @@ def test_local_servers_give_a_slow_loopback_list_time_but_keep_closed_ports_and_
     asyncio.run(_local_servers(cfg, transport=httpx.MockTransport(handler)))
     remote = "gpu-box.example:8000"
     loopback = {host: t for host, t in seen.items() if host != remote}
-    assert len(loopback) == 2 and remote in seen  # ollama and lmstudio on this Mac, vllm remote
+    # ollama, lmstudio and locmodel on this Mac, vllm remote
+    assert len(loopback) == 3 and remote in seen
     for timeout in loopback.values():
         assert timeout["connect"] == 0.5  # a closed local port still fails fast
         assert timeout["read"] == 5.0

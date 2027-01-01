@@ -10,6 +10,13 @@ came forward on its own, or the user switched. Two answers, both here:
   verdict, since the screen shows nothing from a line that never ran;
 * the user took over: the task stops and says so, instead of typing the
   moment focus comes back.
+
+Upstream 0.6.0 now ships the concrete client comparison itself for Drive
+(`SessionBrain.keys_elsewhere`, `tests/test_drive_keys_front.py`): it waits
+for a fresh front-app report, refuses the line as a stale target and keeps
+Background unchanged, because Background posts keys to the target's process.
+The hook these tests drive (`Brain.off_target`) stays as the seam for the
+other platforms; SessionBrain does not add a second, blunter comparison.
 """
 
 import asyncio
@@ -94,12 +101,14 @@ def _session_brain(target, front):
     return brain
 
 
-def test_the_app_brain_compares_the_bound_target_with_the_clients_report():
+def test_the_app_brain_leaves_the_key_front_check_to_the_drive_guard():
+    # Upstream 0.6.0's keys_elsewhere refuses Drive keys when a fresh report
+    # names another app in front (tests/test_drive_keys_front.py); Background
+    # posts keys to the target's process, so a different frontmost app is not
+    # a refusal there. SessionBrain keeps the base hook (None): no second,
+    # blunter check of its own.
     cmd = type("C", (), {"verb": "type"})()
     assert _session_brain("FixtureApp", "FixtureApp").off_target(cmd) is None
-    assert _session_brain("FixtureApp", "Slack").off_target(cmd) == TARGET_NOT_IN_FRONT
-    # Unknown is not a refusal: no bound target, or nothing reported (Private
-    # mode keeps quiet while another app is in front) leaves the client to
-    # check again when it posts.
+    assert _session_brain("FixtureApp", "Slack").off_target(cmd) is None
     assert _session_brain(None, "Slack").off_target(cmd) is None
     assert _session_brain("FixtureApp", None).off_target(cmd) is None

@@ -22,7 +22,6 @@ from ..brain.loop import (
     NO_ACKNOWLEDGEMENT,
     QUESTION_TASK,
     STOPPED_BEFORE_SEND,
-    TARGET_NOT_IN_FRONT,
     TASK_COMMIT_ASK,
     Brain,
     global_shortcut,
@@ -1369,17 +1368,6 @@ class SessionBrain(Brain):
         """The target app when the session has one (input goes only there),
         else the app the client reports in front."""
         return self.executor.s.target_app or self.frontmost_app()
-
-    def off_target(self, cmd):
-        """A bound target the client reports is not in front: keys would go to
-        whatever window is, so the line is refused before anything is sent.
-        Unknown (no target, no report: Private mode says nothing while another
-        app is in front) is None: the client checks again when it posts."""
-        s = self.executor.s
-        front = self.frontmost_app()
-        if not s.target_app or front is None:
-            return None
-        return None if front == s.target_app else TARGET_NOT_IN_FRONT
 
     async def target_windows(self, frame):
         """Rects of every window that can put something in front of the target
