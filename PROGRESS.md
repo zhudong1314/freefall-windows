@@ -3,6 +3,25 @@
 > 本文件是跨窗口的唯一续传依据。每完成一步就更新，不靠对话记忆。
 > 细节在 `docs/handoff/`：`W1.md`（同步审计）、`W2.md`（打包审计）、`W3-input.md`（146 条 skip 的成因）。
 
+## W1 合并 base 0.6.0（分支 `w1-merge-base`，代码完成，CI 待重开 Actions）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 9 个文件 23 处冲突手工裁决 | ✅ | 并集 12 / 嵌合 7 / 让位 4；全仓 `grep` 无 `<<<<<<<` 带头标记 |
+| Python 语法 | ✅ | `python -m compileall -q src tests scripts` |
+| `cargo check -p freefall-windows` | ✅ | 本地通过（首次 8m08s） |
+| 全 workspace `-D warnings --all-targets` | ✅ | 本地通过；补 `clients/core/src/runner.rs` 两处测试字面量缺 `error_code` |
+| Python 相关测试子集（done/blocked/off_target/canary/cli/client/protocol/providers/server/windows_*） | ✅ ~150 条 | 本地 `pytest` |
+| 版本号 0.6.0 统一 | ✅ | `pyproject.toml`、`tauri.conf.json`、`src-tauri/Cargo.toml`(+`Cargo.lock`)、`build-msi.ps1 -Version` |
+| 提交与推送 | ✅ | `6c0edea` → `origin/w1-merge-base` |
+| CI 绿色 run | ⛔ 未取得 | GitHub 已对该 fork 关闭 Actions 运行（页面横幅：“Workflows are not currently being run on this fork due to the scale of GitHub Actions usage. A repository maintainer can choose to re-enable these.”）；`gh workflow run` 与 REST dispatch 均 422 “Actions has been disabled for this repository”。**需维护者在仓库 Actions 页点击 Enable Actions 后重派 `scope=tests-only`** |
+
+裁决要点：
+- `loop.py` done 验证：保住上游 0.6.0 新流程，把自有 `stale → threshold = max(done_threshold, 0.8)` 嵌进 `low` 计算；上游更严的「第二次无变化 done 直接 `no_effect`」优先；`tests/test_done_verification.py` 两条同步改为 0.6.0 语义。
+- `local_speech.py` / `test_canary_language.py`：Whisper 语言提示让位上游 `hint_languages`（覆盖 `zh-CN→zh`、粤语、未知码回落），删掉被覆盖的旧分支与旧用例。
+- 其余：并集常数/属性/方法/导入；`cli.py` 的 Windows 非阻塞管道读取复用上游 `pipe_fd`/`read`；`dispatch.py` 的 `error_code` 与 `refusal_detail` 并存；`Disclosure.swift` 两处 = `isSelfHosted` 范围 + 上游 `localModelRecipient`。
+- 内部清单：根目录 `W1-SEAMS.md`（接缝）、`W1-REDUNDANCY.md`（可删/重复/让位留档），不入库。
+
 ## 当前阶段
 
 **W3 — 地基与稳定性：进行中**（分支 `w1-sync`）

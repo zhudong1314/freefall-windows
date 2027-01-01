@@ -1,8 +1,8 @@
 {
  "stage": "W3",
  "stage_status": "in_progress",
- "branch": "w1-sync",
- "commit": "9d8fb1d",
+ "branch": "w1-merge-base",
+ "commit": "6c0edea",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -135,8 +135,35 @@
   "W3-I done: the ChatGPT plan is refused with a reason on Windows and its vendor is absent from the Windows settings table. The CLI-only path (freefall on macOS) still uses the Codex trust checks.",
   "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
   "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
-  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
+  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI).",
+  "W1: CI green run on w1-merge-base not obtained yet; GitHub Actions disabled on the fork until a maintainer re-enables them."
  ],
  "next_stage": "W3",
- "next_step": "Push, CI on the W3-D commit, then W3-D stage 2 (auto-refocus only with no user event) needs real-machine evidence first."
+ "next_step": "Maintainer enables Actions on zhudong1314/freefall-windows, then: gh workflow run windows-build.yml --repo zhudong1314/freefall-windows --ref w1-merge-base -f scope=tests-only; record the green run id in PROGRESS.md/state.json.",
+ "w1_merge": {
+  "base": "upstream freefall v0.6.0 fa158a33",
+  "status": "code_done_ci_blocked",
+  "commit": "6c0edea",
+  "pushed_branch": "w1-merge-base",
+  "conflicts_resolved": "9 files / 23 blocks (union 12, embedded 7, superseded-by-upstream 4)",
+  "local_checks": {
+   "compileall": "pass",
+   "cargo_check_p_freefall_windows": "pass (8m08s first build)",
+   "cargo_check_workspace_D_warnings_all_targets": "pass",
+   "pytest_subset_affected": "pass (~150 tests)",
+   "full_pytest": "not completed locally (too slow on this machine); an -x run stopped at tests/test_chatgpt_provider.py::test_login_status_runs_only_the_cli because sandbox env vars (LSBOX_*) leak into its whitelist; unrelated to the merge. CI brain-tests is the gate."
+  },
+  "ci_run": null,
+  "blocker": "GitHub disabled Actions runs on this fork (banner: scale of GitHub Actions usage); workflow_dispatch returns HTTP 422 \"Actions has been disabled for this repository\". Needs maintainer to click Enable Actions on the repo Actions page, then dispatch windows-build.yml scope=tests-only on w1-merge-base.",
+  "internal_lists": [
+   "W1-SEAMS.md",
+   "W1-REDUNDANCY.md"
+  ],
+  "version_aligned": "0.6.0 in pyproject.toml, tauri.conf.json, src-tauri/Cargo.toml (+lock), build-msi.ps1 -Version",
+  "notes": [
+   "tests/test_done_verification.py two assertions updated to 0.6.0 no_effect semantics (upstream stricter rule wins).",
+   "Deleted superseded whisper branch + two old test cases; upstream hint_languages tests cover zh-CN.",
+   "Full local Python suite is impractical here (~hours); affected-module subset green (~150 tests) and CI will run the whole suite once Actions is re-enabled."
+  ]
+ }
 }
