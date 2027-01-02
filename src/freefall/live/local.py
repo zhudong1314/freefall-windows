@@ -16,10 +16,11 @@ from contextlib import suppress
 
 from ..audio.utterance import clean_transcript
 from ..audio.vad import EnergyVAD
+from ..redact import describe_error
 
 RATE = 24_000
 PARTIAL_EVERY_S = 0.7
-QUEUE_CHUNKS = 240  # about 5 s of 20 ms chunks: never build up stale audio
+QUEUE_CHUNKS = 60  # about 6 s of 100 ms chunks: never build up stale audio
 MIN_PARTIAL_S = 0.35
 
 
@@ -41,6 +42,7 @@ class LocalListener:
         self.task: asyncio.Task | None = None
         self.partial_task: asyncio.Task | None = None
         self._speaking = False
+        self._active = False
         self._last_partial = 0.0
         self._partial_text = ""
         self._gen = 0
@@ -71,13 +73,20 @@ class LocalListener:
             await asyncio.gather(task, return_exceptions=True)
         if partial is not None:
             await asyncio.gather(partial, return_exceptions=True)
-        if self._speaking:
-            self._speaking = False
-            await self._emit("live.activity", who="user", active=False)
+        self._speaking = False
+        await self._activity(False)
 
     async def _emit(self, kind: str, **data) -> None:
         with suppress(Exception):
             await self.session.emit(kind, **data)
+
+    async def _activity(self, active: bool) -> None:
+        """Report the user's speaking state once per change, even when closed
+        mid-transcription, so the island's waveform never sticks on."""
+        if self._active == active:
+            return
+        self._active = active
+        await self._emit("live.activity", who="user", active=active)
 
     async def _run(self) -> None:
         while True:
@@ -90,7 +99,7 @@ class LocalListener:
                     self._gen += 1
                     self._partial_text = ""
                     self._last_partial = 0.0
-                    await self._emit("live.activity", who="user", active=True)
+                    await self._activity(True)
                 elif ev.kind == "end":
                     await self._finish(ev.pcm)
             if self._speaking:
@@ -128,10 +137,11 @@ class LocalListener:
         try:
             text = clean_transcript(await self.stt.transcribe(pcm, RATE))
         except Exception as exc:
-            await self._emit("live.activity", who="user", active=False)
-            await self._emit("error", code="audio", message=f"语音识别失败：{type(exc).__name__}")
+            await self._activity(False)
+            why = getattr(exc, "short", None) or describe_error(exc)
+            await self._emit("error", code="audio", message=f"语音识别失败：{why}"[:240])
             return
-        await self._emit("live.activity", who="user", active=False)
+        await self._activity(False)
         if not text:
             return
         await self._emit("live.transcript", role="user", text=text, final=True)

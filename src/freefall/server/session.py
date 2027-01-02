@@ -2839,7 +2839,12 @@ class Session:
                 log(f"refused live.start: {exc}")
                 await self.emit("live.state", on=False, provider=redact(provider[:256]), error=str(exc))
                 raise LiveStartError(str(exc)) from None
-        if voice_stays_local(cfg) and split_spec(spec)[0] != "fake":
+        # A local speech model keeps voice on this Mac, unless the app itself
+        # (the owner, with its token) explicitly picked a cloud Live model in
+        # Settings: that choice is the consent, and cloud Live does not use the
+        # local speech-to-text anyway.
+        explicit = bool(provider) and self.owner
+        if voice_stays_local(cfg) and split_spec(spec)[0] != "fake" and not explicit:
             # Live streams the microphone to its model; "voice stays on this
             # Mac" (stt = whisper-local) rules that out, so refuse in code.
             # A speech model the brain runs itself does too, with that switch
@@ -2928,6 +2933,14 @@ class Session:
             why = getattr(exc, "short", None) or describe_error(exc)
             await self.emit("live.state", on=False, provider="local", error=str(why))
             return
+        if getattr(stt, "name", "") == "off":
+            await self.emit(
+                "live.state",
+                on=False,
+                provider="local",
+                error="Pick a speech model in Settings > Voice to listen locally",
+            )
+            return
         listener = LocalListener(self, stt)
         self.drop_audio()
         self.audio_overflow = False
@@ -2952,16 +2965,19 @@ class Session:
         if self.live is not None or self._live_starting or self.guard_tripped():
             return
         busy = self.planning_busy() or self.stopping
-        if is_resume(text) and self.resume_title and not busy:
-            title, self.resume_title = self.resume_title, None
-            try:
-                await self.start(title, user=True, resume=True)
-            except MissingKey as exc:
-                self.last_error = str(exc)
-                await self.emit("error", code="missing_key", message=str(exc))
-            except Exception as exc:
-                await self.emit("error", code="audio", message=_fit(describe_error(exc), "Task did not start."))
-            return
+        if is_resume(text):
+            if busy:
+                return  # already working: "continue" must not stop it
+            if self.resume_title:
+                title, self.resume_title = self.resume_title, None
+                try:
+                    await self.start(title, user=True, resume=True)
+                except MissingKey as exc:
+                    self.last_error = str(exc)
+                    await self.emit("error", code="missing_key", message=str(exc))
+                except Exception as exc:
+                    await self.emit("error", code="audio", message=_fit(describe_error(exc), "Task did not start."))
+                return
         if busy:
             await self.stop(reason="User input interrupted the task")
         try:

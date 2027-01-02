@@ -1,7 +1,10 @@
 import asyncio
+import json
 import math
 import struct
+from unittest.mock import patch
 
+from freefall.config import Config
 from freefall.live.local import RATE, LocalListener
 from freefall.server.session import Session, is_resume
 
@@ -139,6 +142,13 @@ def test_stop_word_stops_without_starting_a_new_task():
     assert brain.started == []
 
 
+def test_continue_while_a_task_is_running_does_not_stop_it():
+    brain = FakeBrain(busy=True, resume_title="打开记事本写周报")
+    asyncio.run(Session.local_utterance(brain, "继续"))
+    assert brain.stopped == []
+    assert brain.started == []
+
+
 class FakeListenerBrain:
     def __init__(self):
         self.local = False
@@ -159,6 +169,69 @@ class FakeListenerBrain:
 
     async def emit(self, kind, **data):
         self.events.append((kind, data))
+
+
+class OffSTT:
+    name = "off"
+
+
+def test_local_live_refuses_when_speech_is_off():
+    async def run():
+        brain = FakeListenerBrain()
+        brain.speech = OffSTT
+        await Session.local_live_start(brain)
+        assert brain.local_listener is None
+        assert brain.events[-1][0] == "live.state"
+        assert brain.events[-1][1]["on"] is False
+        assert "speech model" in brain.events[-1][1]["error"]
+
+    asyncio.run(run())
+
+
+class FakeWS:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, msg):
+        self.sent.append(json.loads(msg))
+
+
+def test_owner_explicit_cloud_live_is_not_blocked_by_local_speech():
+    async def run():
+        ws = FakeWS()
+        s = Session(Config(stt="sensevoice:small", live_provider="gemini-live:gemini-live-1"), ws=ws)
+        s.owner = True
+        with patch("freefall.live.make_backend", side_effect=RuntimeError("test backend unavailable")):
+            try:
+                await s.live_start("gemini-live:gemini-live-1")
+            except Exception as exc:
+                error = str(exc)
+            else:
+                error = ""
+        states = [m["data"] for m in ws.sent if m.get("type") == "live.state"]
+        return error, states
+
+    error, states = asyncio.run(run())
+    assert "in use on this Mac" not in error
+    assert "test backend unavailable" in error
+    assert states and states[-1]["on"] is False and "test backend unavailable" in states[-1]["error"]
+
+
+def test_live_start_without_a_choice_still_refuses_local_speech():
+    async def run():
+        ws = FakeWS()
+        s = Session(Config(stt="sensevoice:small", live_provider="gemini-live:gemini-live-1"), ws=ws)
+        s.owner = True
+        try:
+            await s.live_start()
+        except Exception as exc:
+            return str(exc), [m["data"] for m in ws.sent if m.get("type") == "live.state"]
+        return "", []
+
+    error, states = asyncio.run(run())
+    assert "voice stays on this Mac" in error
+    assert states and states[-1]["on"] is False
+    assert "in use on this Mac" in states[-1]["error"]
 
 
 def test_local_live_start_and_stop_report_live_state():

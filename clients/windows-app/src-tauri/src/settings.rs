@@ -52,7 +52,7 @@ pub const REALTIME_MODES: &[(&str, &str)] = &[
     ("local", ""),
     ("gemini-live:gemini-live-1", "GEMINI_API_KEY"),
     ("gemini-live:gemini-4-live", "GEMINI_API_KEY"),
-    ("gemini-live-duplex:gemini-live-duplex-1", "GEMINI_API_KEY"),
+    ("gemini-duplex:gemini-live-duplex-1", "GEMINI_API_KEY"),
     ("openai-realtime:gpt-realtime-2.1", "OPENAI_API_KEY"),
 ];
 
@@ -154,7 +154,7 @@ impl Default for Settings {
             approval: "scoped".into(),
             max_turns: 0,
             realtime: "local".into(),
-            realtime_speak: false,
+            realtime_speak: true,
             overlay: true,
             island: true,
             hide_from_capture: true,
@@ -497,7 +497,7 @@ mod tests {
     fn realtime_mode_defaults_to_local_and_keeps_known_specs() {
         let d = Settings::default();
         assert_eq!(d.realtime, "local");
-        assert!(!d.realtime_speak);
+        assert!(d.realtime_speak);
         for (mode, _) in REALTIME_MODES {
             let s = Settings {
                 realtime: mode.to_string(),
@@ -512,6 +512,7 @@ mod tests {
         assert_eq!(odd.normalized().realtime, "local");
         assert_eq!(realtime_env("local"), "");
         assert_eq!(realtime_env("gemini-live:gemini-live-1"), "GEMINI_API_KEY");
+        assert_eq!(realtime_env("gemini-duplex:gemini-live-duplex-1"), "GEMINI_API_KEY");
         assert_eq!(realtime_env("openai-realtime:gpt-realtime-2.1"), "OPENAI_API_KEY");
     }
 }
