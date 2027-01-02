@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "69a71b0",
+ "commit": "9a95874",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -337,6 +337,24 @@
    "commit": "e8ecad5",
    "conclusion": "cancelled",
    "detail": "cancelled by the newer dispatch (concurrency cancel-in-progress) after 69a71b0 added live.rs mode guards and local-mode no-speaker."
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53286896946,
+   "scope": "all",
+   "commit": "69a71b0",
+   "conclusion": "success",
+   "detail": "all four jobs green: brain-tests success (~48 min), speech-tests success, rust-tests success, build success (setup exe + portable zip + SHA256SUMS + 30 s smoke). Final verification for realtime voice + pure-black island work: d467729 Session.local fix, 8b7d91d/e79ebb2 quality fixes, 69a71b0 live.rs guards.",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53286896946"
+  },
+  {
+   "kind": "artifact",
+   "run_id": 53286896946,
+   "artifact_id": 18462730041,
+   "name": "freefall-windows-28",
+   "bytes": 264282298,
+   "note": "dist/: Freefall-Windows-0.6.0-setup.exe + portable zip + SHA256SUMS; expires 2027-01-16. Built from 69a71b0 (includes all realtime/island fixes)."
   }
  ],
  "open_issues": [
@@ -357,7 +375,7 @@
   "Flaky on CI only: tests/test_cli_capture_loss.py::test_capture_loss[startup] failed once in run 53280805729 (turns [2] instead of [1]) and passed 5/5 locally. If it repeats, look at the fps=100 capture thread / planner startup race, not at the realtime changes."
  ],
  "next_stage": "W3",
- "next_step": "Run 53286896946 (scope=all, commit 69a71b0, started 2027-01-02 10:49Z) is the final verification run for the realtime + island work (d467729 Session.local fix, 8b7d91d/e79ebb2 quality fixes, 69a71b0 live.rs guards). brain-tests takes ~47 min. When green: download the new artifact, record run/artifact here, and send the user the real-device retest checklist (local listening with SenseVoice captions, speak to interrupt, say continue to resume, cloud Live with a Gemini/OpenAI key after switching stt/mode as needed, pure-black island tiers/click-through/drag, settings realtime card).",
+ "next_step": "Run 53286896946 (scope=all, commit 69a71b0) is fully green and built artifact freefall-windows-28 (264 MB, dist/ setup exe + portable zip + SHA256SUMS). Send the user the artifact and the real-device retest checklist: (1) Settings -> Voice -> Realtime mode (default local; key slots for Gemini/OpenAI), main panel or island Live button; (2) local listening with SenseVoice captions, speaking interrupts a running task, say continue/继续 to resume the stopped task; (3) switch mode to 接管/后台 first if actions should run (guide mode only explains); (4) cloud Live with a Gemini or OpenAI key (explicit choice now allowed even with stt=sensevoice:small), voice replies (realtime_speak defaults on), barge-in; (5) pure-black island tiers, click-through, drag/reset, waveform; read %APPDATA%/com.freefall.windows/brain/brain.log on failures. After retest feedback, fix issues and continue W3-D/E/F/G/H. Clean up ~/.capy/work scratch when done.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
