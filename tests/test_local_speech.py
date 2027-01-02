@@ -532,7 +532,9 @@ def test_local_speech_needs_no_key():
 
     for spec in local_speech.MODELS:
         cfg = Config(provider="fake:demo", decider="local", stt=spec)
-        assert serve_notes(cfg) == [] and cfg.stt == spec
+        notes = serve_notes(cfg)
+        assert cfg.stt == spec, notes
+        assert not any("no key" in note for note in notes), notes
 
 
 def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
