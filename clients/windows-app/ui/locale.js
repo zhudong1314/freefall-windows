@@ -38,6 +38,7 @@ const ui = (() => {
     ["没有获取到首帧，请检查共享范围和目标窗口是否可见，再试一次。", "No frame captured. Check the selected scope and window visibility."],
     ["大脑在 15 秒内没有接收任务。请点击右上角状态，查看日志并重启大脑。", "No acknowledgement after 15 seconds. Open the status menu to check logs and restart."],
     ["模型 20 秒没有回应：本机大模型看一张截图可能要几十秒，请稍等；一直没反应就点右上角“就绪”看大脑日志。", "No reply after 20 seconds. Local models can take longer. Open the status menu to view logs."],
+    ["用于判断任务进度、操作风险，以及模型说“已完成”后是否真的完成（需要能看截图）。选「本地规则」时无法看截图确认，任务会在模型说完成后报“未确认”；建议选「使用规划模型」。", "Checks task progress, action risks, and whether a written done is really done (needs screenshots). With Local rules the done cannot be confirmed and the task ends unverified; use the planning model instead."],
     ["实时语音", "Live voice"], ["实时模式", "Realtime mode"], ["关闭", "Off"],
     ["本地实时 · 无需 Key", "Local listening · no key"],
     ["Gemini Live Duplex · 文字回复", "Gemini Live Duplex · text replies"],

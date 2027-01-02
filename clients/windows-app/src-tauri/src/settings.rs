@@ -78,6 +78,10 @@ pub fn vendor(id: &str) -> Option<&'static Vendor> {
     VENDORS.iter().find(|v| v.id == id)
 }
 
+fn legacy_schema() -> u32 {
+    0
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -133,6 +137,9 @@ pub struct Settings {
     /// The brain writes one local JSONL log per session (brain\runs), for
     /// finding out why a task failed. Never sent anywhere.
     pub log_sessions: bool,
+    /// Settings migration level (0 = before the decider migration).
+    #[serde(default = "legacy_schema")]
+    pub schema: u32,
 }
 
 impl Default for Settings {
@@ -143,7 +150,7 @@ impl Default for Settings {
             vendor: "locmodel".into(),
             model: "local".into(),
             base_url: String::new(),
-            decider: "local".into(),
+            decider: "same".into(),
             stt: "auto".into(),
             stt_language: "zh".into(),
             mode: "dry-run".into(),
@@ -162,6 +169,7 @@ impl Default for Settings {
             speech_mirror: false,
             coords: "auto".into(),
             log_sessions: true,
+            schema: 2,
         }
     }
 }
@@ -232,6 +240,15 @@ impl Settings {
         }
         if self.decider.is_empty() {
             self.decider = d.decider;
+        }
+        if self.schema < 2 {
+            // The offline local rules cannot judge whether a written done is
+            // true (no screenshots): every task ended "unverified". Old files
+            // that still had the old default move to the planning model once.
+            if self.decider == "local" {
+                self.decider = "same".into();
+            }
+            self.schema = 2;
         }
         if self.stt.is_empty() {
             self.stt = d.stt;
@@ -404,6 +421,16 @@ mod tests {
         .normalized();
         assert_eq!((odd.vendor.as_str(), odd.mode.as_str(), odd.task_seconds), ("locmodel", "dry-run", 10));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_local_decider_migrates_once_to_the_planning_model() {
+        let old: Settings = serde_json::from_str(r#"{"decider":"local"}"#).unwrap();
+        let migrated = old.normalized();
+        assert_eq!(migrated.decider, "same");
+        assert_eq!(migrated.schema, 2);
+        let chosen: Settings = serde_json::from_str(r#"{"decider":"local","schema":2}"#).unwrap();
+        assert_eq!(chosen.normalized().decider, "local");
     }
 
     #[test]

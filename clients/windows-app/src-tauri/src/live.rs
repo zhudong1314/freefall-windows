@@ -314,9 +314,9 @@ fn run_live(
                 live(LiveUi::Activity { who: "agent".into(), active, interrupted: false });
             }
             Ok(Some(BrainEvent::Error(e))) => {
-                let text = format!("{}: {}", e.code, e.message);
-                emit(UiEvent::Note { id: 0, text: text.clone() });
-                live(LiveUi::Note { text });
+                // One note only: the live note already reaches the panel and
+                // the island; a second UiEvent::Note showed it twice.
+                live(LiveUi::Note { text: format!("{}: {}", e.code, e.message) });
             }
             Ok(Some(_)) | Ok(None) => {}
             Err(e) => {

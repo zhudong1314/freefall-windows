@@ -239,6 +239,18 @@ function addItem(cls, text) {
   return e;
 }
 
+// Live transcripts and the task's own say/task events can carry the same
+// words: show them once.
+const recentItems = new Map();
+function addOnce(cls, text, ms = 6000) {
+  const key = cls + "\u0000" + text;
+  const now = Date.now();
+  for (const [k, t] of recentItems) if (now - t > ms) recentItems.delete(k);
+  if (recentItems.has(key)) return null;
+  recentItems.set(key, now);
+  return addItem(cls, text);
+}
+
 // ---- state ---------------------------------------------------------------
 
 function setBusy(b) {
@@ -397,11 +409,11 @@ function onLive(ev) {
       break;
     case "transcript":
       if (ev.role === "user") {
-        if (ev.final) addItem("user", "🎤 " + ev.text);
-      } else if (ev.final) addItem("say", ev.text);
+        if (ev.final) addOnce("user", "🎤 " + ev.text);
+      } else if (ev.final) addOnce("say", ev.text);
       break;
     case "note":
-      addItem("note", ui.message(ev.text));
+      addOnce("note", ui.message(ev.text));
       break;
   }
 }
@@ -433,11 +445,11 @@ function onAgent(ev) {
     case "task":
       if (ev.title && onAgent.voiceId === ev.id) {
         onAgent.voiceId = null;
-        addItem("user", "🎤 " + ev.title);
+        addOnce("user", "🎤 " + ev.title);
       }
       break;
     case "say":
-      addItem("say", ev.text);
+      addOnce("say", ev.text);
       break;
     case "command": {
       const e = addItem("cmd", "");
