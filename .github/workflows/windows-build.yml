@@ -13,10 +13,10 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "brain-only: Python tests only; speech-only: add the real speech model; tests-only: brain and rust; all: everything plus packaging"
+        description: "fast: targeted Python + rust, no packaging; package: targeted Python + rust + speech + build; brain-only/speech-only/tests-only/all: full brain suite gates"
         type: choice
-        options: ["brain-only", "speech-only", "tests-only", "all"]
-        default: "tests-only"
+        options: ["fast", "package", "brain-only", "speech-only", "tests-only", "all"]
+        default: "fast"
       build_exe:
         description: "With scope=all, also build the Tauri NSIS installer exe (slow, 10-30 min)"
         type: boolean
@@ -64,7 +64,16 @@ jobs:
           python -VV
           python -c "import freefall; print(freefall.__file__)"
 
+      - name: Fast targeted pytest
+        if: ${{ inputs.scope == 'fast' || inputs.scope == 'package' }}
+        run: >
+          python -m pytest -p no:cacheprovider -q
+          tests/test_live_local.py tests/test_live.py tests/test_live_duplex.py
+          tests/test_server.py tests/test_task_list.py tests/test_voice_local.py
+          tests/test_local_speech.py tests/test_app_notes.py tests/test_speech_fallback.py
+
       - name: pytest
+        if: ${{ inputs.scope != 'fast' && inputs.scope != 'package' }}
         run: python -m pytest -p no:cacheprovider -rs
 
   speech-tests:
@@ -72,7 +81,7 @@ jobs:
     # The real models answer here: no fake server, no stub. whisper:small (238 MB)
     # and sensevoice:small for Chinese (243 MB) are cached so only the first run
     # pays for them.
-    if: ${{ inputs.scope == 'speech-only' || inputs.scope == 'all' }}
+    if: ${{ inputs.scope == 'speech-only' || inputs.scope == 'all' || inputs.scope == 'package' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -113,7 +122,7 @@ jobs:
 
   rust-tests:
     name: rust-tests
-    if: ${{ inputs.scope == 'tests-only' || inputs.scope == 'all' }}
+    if: ${{ inputs.scope == 'tests-only' || inputs.scope == 'all' || inputs.scope == 'fast' || inputs.scope == 'package' }}
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -170,7 +179,7 @@ jobs:
 
   build:
     name: build
-    if: ${{ inputs.scope == 'all' }}
+    if: ${{ inputs.scope == 'all' || inputs.scope == 'package' }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
