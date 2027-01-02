@@ -47,17 +47,13 @@ html[lang="zh-TW"] body { font-family: "Segoe UI", "Microsoft JhengHei UI", "Mic
   position: relative; display: flex; align-items: center; gap: 10px;
   min-width: 152px; max-width: 420px; height: 46px; padding: 0 12px 0 13px;
   box-sizing: border-box; border-radius: 23px;
-  background: var(--surface); color: var(--text);
+  background: var(--gloss), var(--surface); color: var(--text);
   -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow), 0 0 0 1px transparent, 0 0 22px var(--glow);
+  box-shadow: var(--shadow), 0 0 22px var(--glow);
   cursor: grab;
   transition: background .28s ease, border-color .28s ease, box-shadow .28s ease,
     opacity .14s ease, transform .2s var(--ease);
-}
-.island::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: var(--gloss);
 }
 .island:active { cursor: grabbing; }
 .island.leaving { opacity: 0; transform: translateY(-4px) scale(.9); pointer-events: none; }
@@ -119,17 +115,13 @@ html[lang="zh-TW"] body { font-family: "Segoe UI", "Microsoft JhengHei UI", "Mic
 .panel {
   position: absolute; top: 4px; left: 50%; width: 420px; box-sizing: border-box;
   padding: 12px 14px 12px; border-radius: 22px;
-  background: var(--surface); color: var(--text);
+  background: var(--gloss), var(--surface); color: var(--text);
   -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid var(--line);
   box-shadow: var(--shadow), 0 0 28px var(--glow);
   transform-origin: 50% 0;
   opacity: 0; transform: translateX(-50%) translateY(-8px) scale(.94);
   transition: opacity .18s ease, transform .26s var(--ease), border-color .28s ease, box-shadow .28s ease;
-}
-.panel::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: var(--gloss);
 }
 .panel.open { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 

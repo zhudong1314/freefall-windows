@@ -167,11 +167,6 @@ $("stop").addEventListener("click", () => invoke("stop_task").catch(() => {}));
 $("stop2").addEventListener("click", () => invoke("stop_task").catch(() => {}));
 
 window.addEventListener("resize", reportHit);
-ask.placeholder = tr("输入任务，回车发送…", "Type a task, Enter to send…");
-$("reset").title = tr("回到顶部居中", "Reset position");
-$("send").textContent = tr("发送", "Send");
-$("openPanel").textContent = tr("打开主面板", "Open panel");
-$("stop2").textContent = tr("停止", "Stop");
 
 listen("island-event", (e) => {
   const ev = e.payload;
