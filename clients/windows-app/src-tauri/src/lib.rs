@@ -266,6 +266,7 @@ fn save_settings(app: AppHandle, st: tauri::State<'_, AppState>, payload: SavePa
     }
     let capture_result = apply_capture_settings(&app, &s);
     apply_appearance(&app, &s);
+    apply_island(&app, &s);
     *st.settings.lock().map_err(|_| "settings lock")? = s;
     register_shortcuts(&app);
     restart_brain(&app);
@@ -513,6 +514,7 @@ fn apply_capture_settings(app: &AppHandle, settings: &Settings) -> Result<(), St
     let mut errors = Vec::new();
     for (label, hide) in [
         ("confirm", true),
+        ("island", true),
         ("main", settings.hide_from_capture),
         ("overlay", !settings.record_overlay),
     ] {
@@ -623,6 +625,51 @@ fn create_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
+/// Logical size of the status island window (see ui/island.css).
+const ISLAND_W: f64 = 460.0;
+const ISLAND_H: f64 = 84.0;
+
+/// The top-center status pill: a transparent window that stays above other
+/// windows and never takes the keyboard focus.
+fn create_island(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let w = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
+        .title("Freefall island")
+        .transparent(true)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .focusable(false)
+        .resizable(false)
+        .shadow(false)
+        .inner_size(ISLAND_W, ISLAND_H)
+        .visible(false)
+        .build()?;
+    Ok(w)
+}
+
+/// Top center of the primary display, just below the screen edge.
+fn place_island(w: &WebviewWindow) {
+    if let Ok(Some(m)) = w.primary_monitor() {
+        let scale = m.scale_factor();
+        let x = m.position().x as f64 + (m.size().width as f64 - ISLAND_W * scale) / 2.0;
+        let y = m.position().y as f64 + 8.0 * scale;
+        let _ = w.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+    }
+}
+
+/// Show or hide the status island as Settings says.
+fn apply_island(app: &AppHandle, settings: &Settings) {
+    if let Some(w) = app.get_webview_window("island") {
+        if settings.island {
+            place_island(&w);
+            show_quietly(&w);
+        } else {
+            hide_quietly(&w);
+        }
+    }
+}
+
 /// Cover the primary monitor (display 1, the one full-screen capture shares).
 fn fit_overlay(w: &WebviewWindow) {
     if let Ok(Some(m)) = w.primary_monitor() {
@@ -665,6 +712,7 @@ fn on_agent_event(app: &AppHandle, ev: UiEvent) {
         stop_talking(&app.state::<AppState>());
     }
     let _ = app.emit_to("main", "agent", ev.clone());
+    let _ = app.emit_to("island", "island-event", ev.clone());
     let show_overlay = app
         .state::<AppState>()
         .settings
@@ -941,9 +989,11 @@ pub fn run() {
             native_theme(&handle, &settings.theme);
             create_overlay(&handle)?;
             create_confirm(&handle, &settings.language)?;
+            create_island(&handle)?;
             if let Err(e) = apply_capture_settings(&handle, &settings) {
                 eprintln!("{e}");
             }
+            apply_island(&handle, &settings);
             register_shortcuts(&handle);
             platform::track_foreground();
             restart_brain(&handle);

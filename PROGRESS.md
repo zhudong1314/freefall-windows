@@ -40,11 +40,29 @@
 | 执行轮次太少 | 「只能执行个几轮。这个我觉得可以让用户去自己决定执行多少轮，而不是一个默认的」 | 运行 `s_0056dd…jsonl`：`run_done.status="max_turns"`、`turns=6`（后台模式默认 `DEFAULT_MAX_TURNS=6`，接管 10；只有配置文件 / `FREEFALL_MAX_TURNS` / `--max-turns` 可改，Windows 设置页没有入口） | W3-K 设置页暴露最大轮次（0=默认） |
 | 确认太频繁 | 「确认那一步，我觉得没有必要去都确认，或者说可以给它设置不同的权限。有的权限就是不需要点确认，它就自动去执行，有的需要每一步的确认」 | 代码：接管/后台模式每次任务开始前都弹授权窗（`agent.rs`），选项只有「允许本次任务（关闭逐步确认）/ 逐步确认 / 取消」，没有持久设置 | W3-L 授权方式设置：每次询问 / 自动执行（仅高风险操作确认）/ 逐步确认 |
 
+### 已实现（本地验证通过，待 CI）
+
+- `02fa6a3`（已推送 `w1-merge-base`，CI run **53238865863**，tests-only）：
+  - 设置 → 安全 新增「任务授权方式」（`ask` 每次任务前询问 / `auto` 自动执行，仅高风险操作确认 / `stepwise` 逐步确认）与「最大执行轮次」（0 = 默认：后台 6 / 接管 10；写入 `brain.toml` 的 `max_turns`）。
+  - 接管/后台模式按授权方式决定是否弹任务级授权窗；`ask` 保持原行为。
+  - 大脑 stdout/stderr 持久化到 `<数据目录>\brain\brain.log`（仅当「在本机保存运行日志」开启）。
+  - `AGENTS.md` 增加跨窗口续传规则（开工前读 5 份、收工前回写）；本真机反馈写入 `PROGRESS.md` / `state.json`。
+- 本次提交（灵动岛 + 语音错误提示，见提交信息）：
+  - 设置 → 外观 新增「显示顶部灵动岛（任务状态胶囊）」开关（`island`，默认开）。
+  - 新增顶部居中的状态胶囊窗口 `island`（Tauri 无边框透明、置顶、不抢焦点、主屏顶部居中；显示状态/步骤/任务标题、录音波形、停止按钮；由 `UiEvent` 驱动，`island.html/css/js`）。
+  - 主面板语音错误按原因给出中文提示（没听到声音 / 模型未就绪 / 缺 Key / 设置无效 / 运行时加载失败），不再一律提示「语音识别还没配置好」。
+  - 本地模型未启动（`127.0.0.1` ConnectError）与 HTTP 429 限流在任务结束时给出中文提示。
+- 本地验证：
+  - `cargo check --manifest-path clients/windows-app/src-tauri/Cargo.toml` 通过；
+  - `cargo test --manifest-path clients/Cargo.toml -p freefall-windows` → **172 passed**；
+  - `cargo test --manifest-path clients/windows-app/src-tauri/Cargo.toml --lib` → **22 passed**（含 `settings::tests::approval_and_turn_limit_round_trip`）；
+  - `node --check` 通过（app.js / zh-TW.js / locale.js / island.js / overlay.js）；capabilities JSON 合法。
+- 真机语音排查结论：随包大脑 `runtime_available=True`、`sensevoice:small ready`、`whisper:small ready`；用 `zh_open_type.wav` 走 16 kHz 与 24 kHz（含 `EarlyTranscriber` 提前转写路径）均转写成功。因此问题更可能在录音/权限/按住时长，或旧错误提示误导（一律说「语音识别还没配置好」）。已改为按原因提示并把大脑日志落盘，下次真机试用可定位。
+
 **下一步第一件事**：
-1. W3-K：Windows 设置页增加「最大执行轮次」（0 = 默认：后台 6 / 接管 10），写入 `brain.toml` 的 `max_turns`。
-2. W3-L：Windows 设置页增加「任务授权方式」（每次任务前询问 / 自动执行，仅高风险操作确认 / 逐步确认），接管与后台模式按该设置决定是否弹任务级授权窗。
-3. W3-J：先确认用户说的「本地离线」是语音模型还是本地大模型；把 `brain.log` 落到数据目录（受「在本机保存运行日志」开关控制）便于下次取证；为 `127.0.0.1` 连接失败和 429 给出明确中文指引。
-4. 再做 W3-G（中文 app 元素表与点击）、E、F、D 阶段 2。
+1. 等本次 CI（tests-only）变绿；绿后打 `scope=all` 新包供真机复测：语音转文字、灵动岛、最大轮次、授权方式。
+2. 真机复测若语音仍失败，读 `<数据目录>\brain\brain.log` 定位（No speech heard / 模型错误 / 权限）。
+3. 再做 W3-G（中文 app 元素表与点击）、E、F、D 阶段 2，以及界面/架构整理。
 
 ## 当前阶段
 

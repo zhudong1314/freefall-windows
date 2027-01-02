@@ -398,15 +398,47 @@ function onAgent(ev) {
     case "confirm_closed":
       if (!ev.approved) addItem("note", tr("未授权或已取消", "Declined or cancelled"));
       break;
-    case "finished":
+    case "finished": {
       setBusy(false);
       resetMic();
-      addItem("end" + (ev.ok ? "" : " bad"), `— ${ui.message(ev.reason)} —`);
-      if (!ev.ok && /^audio|speech|whisper|transcri/i.test(ev.reason)) {
-        addItem("note", tr("语音识别还没配置好：打开 设置 → 语音，下载一个“本机离线语音模型”（免费、不联网），或填一个 OpenAI / DeepSeek Key。", "Set up transcription in Settings → Voice."));
-      }
+      addItem("end" + (ev.ok ? "" : " bad"), `— ${ev.ok ? ui.message(ev.reason) : voiceReason(ev.reason)} —`);
+      const hint = ev.ok ? "" : modelHint(ev.reason);
+      if (hint) addItem("note", hint);
       break;
+    }
   }
+}
+
+// A push-to-talk failure, in the user's language with what to do about it.
+function voiceReason(reason) {
+  const raw = String(reason || "");
+  const body = raw.replace(/^audio:\s*/i, "").trim();
+  if (!/^audio:/i.test(raw) && !/speech|whisper|transcri/i.test(body)) return ui.message(raw);
+  if (/^No speech heard$/i.test(body))
+    return tr("没有听到声音：请按住说话按钮或快捷键不放，说完再松开；一直没反应请检查 Windows 麦克风权限和默认输入设备。", "No speech heard: hold the talk button or shortcut until you finish, then release. If it keeps happening, check Windows microphone privacy and the default input device.");
+  if (/^What would you like to open\?$/i.test(body))
+    return tr("你说了“打开”，请把要打开的应用或文件说完。", "You said \"open\": finish naming the app or file.");
+  if (/^Live hears you now/i.test(body))
+    return tr("现在可以说了，请再说一次。", "Live hears you now: say it again.");
+  if (/not downloaded|not ready|Download it in Settings|model.*missing/i.test(body))
+    return tr("语音模型还没准备好：打开 设置 → 语音，下载离线语音模型，或换一个可用的语音转文字方式。", "Speech model not ready: open Settings → Voice, download an offline model, or pick another transcription service.");
+  if (/No .*speech key|No key for .* speech|Missing.*key/i.test(body))
+    return tr("还没有配置语音转文字的 Key：打开 设置 → 语音 填写 Key，或改用本机离线模型。", "No speech key: add one in Settings → Voice, or pick an offline model.");
+  if (/Speech setting invalid|Local speech URL|SpeechOff/i.test(body))
+    return tr("语音设置无效：打开 设置 → 语音 重新选择语音转文字方式。", "Invalid speech setting: pick transcription again in Settings → Voice.");
+  if (/onnx|runtime|Visual C\+\+|could not start/i.test(body))
+    return tr("离线语音模型加载失败：确认已安装 Microsoft Visual C++ 运行库，或在 设置 → 语音 换一个模型。", "The offline speech model could not start: check the Microsoft Visual C++ runtime, or pick another model in Settings → Voice.");
+  return ui.message(raw);
+}
+
+// What the user can do about a failed model call (local server down, rate limit).
+function modelHint(reason) {
+  const raw = String(reason || "");
+  if (/ConnectError|All connection attempts failed/i.test(raw) && /127\.0\.0\.1|localhost/i.test(raw))
+    return tr("提示：本机模型服务没有运行。请先在 LocModel / Ollama / LM Studio 启动模型，或在 设置 → 模型 换服务商。", "Hint: the local model server is not running. Start a model in LocModel / Ollama / LM Studio, or pick another provider in Settings → Models.");
+  if (/HTTP 429|rate limit/i.test(raw))
+    return tr("提示：模型服务限流，稍等一会再试，或在 设置 → 模型 换模型/服务商。", "Hint: the model service is rate limiting. Wait a moment or pick another model or provider in Settings → Models.");
+  return "";
 }
 
 // "via" from the client, in words; errors stay as the brain or OS wrote them.
@@ -441,6 +473,7 @@ function fillSettings() {
   $("approval").value = ["ask", "auto", "stepwise"].includes(s.approval) ? s.approval : "ask";
   $("maxTurns").value = s.max_turns || 0;
   $("overlay").checked = s.overlay;
+  $("island").checked = s.island !== false;
   $("recordPanel").checked = !s.hide_from_capture;
   $("recordOverlay").checked = s.record_overlay;
   $("driveAccepted").checked = s.drive_accepted;
@@ -546,6 +579,7 @@ async function saveSettings() {
     approval: $("approval").value,
     max_turns: Math.max(0, Math.min(100, parseInt($("maxTurns").value, 10) || 0)),
     overlay: $("overlay").checked,
+    island: $("island").checked,
     hide_from_capture: !$("recordPanel").checked,
     record_overlay: $("recordOverlay").checked,
     drive_accepted: $("driveAccepted").checked,

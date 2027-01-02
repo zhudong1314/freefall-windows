@@ -95,6 +95,9 @@ pub struct Settings {
     pub max_turns: u32,
     /// Show the companion and drawings on screen.
     pub overlay: bool,
+    /// Show the top-center status island (a small pill with the current
+    /// task, state and a Stop button) above other windows.
+    pub island: bool,
     /// Existing main-panel preference. Windows applies it to all capture clients.
     pub hide_from_capture: bool,
     /// Allow the separate, click-through companion window in recordings.
@@ -127,6 +130,7 @@ impl Default for Settings {
             approval: "ask".into(),
             max_turns: 0,
             overlay: true,
+            island: true,
             hide_from_capture: true,
             record_overlay: false,
             speech_mirror: false,

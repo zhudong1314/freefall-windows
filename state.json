@@ -214,6 +214,33 @@
    "release": "w3-0.6.0",
    "result": "tray OK; three pain points reported",
    "note": "User installed Freefall Windows 0.6.0 on the Windows device and tried it: tray icon appears, enter/exit works. Feedback: (1) planning model quality is weak; local/offline models already downloaded cannot be used; (2) too few turns - a Background task ended at max_turns after 6 turns (runs/s_0056dd9db5f74768a08f6975959c9bef.jsonl); user wants the turn limit to be user-configurable; (3) too many confirmations - user wants permission levels so some actions run without confirmation and others ask every step. Device evidence in %APPDATA%\\\\com.freefall.windows: settings.json vendor=openai-compatible, model=agnes-3.0-flash, base_url=https://api.agnes-ai.cn/v1, decider=local, stt=auto, mode=background, task_seconds=1800, coords=norm1000, speech_mirror=true; brain.toml stt=sensevoice:small; runs show a Drive task failed with ConnectError 127.0.0.1 (default locmodel not running), then HTTP 429 rate limit from api.agnes-ai.cn, and four empty session logs at 10:06/10:09 (push-to-talk attempts with no task). Device checks: bundled brain reports sensevoice:small and whisper:small ready and transcribes the zh fixture (runtime_available True); no LocModel/Ollama/LM Studio engine installed or listening on 8686/11434/1234/8000."
+  },
+  {
+   "kind": "code",
+   "area": "approval-and-turns",
+   "commit": "02fa6a3",
+   "note": "Windows Settings: approval mode (ask/auto/stepwise) and max_turns (0 = mode default, written to brain.toml as max_turns); agent.rs follows approval instead of always prompting a task-level confirm; brain stdout/stderr persisted to <data>/brain/brain.log when log_sessions is on; AGENTS.md cross-window protocol"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53238865863,
+   "scope": "tests-only",
+   "commit": "02fa6a3",
+   "conclusion": "pending",
+   "detail": "validation of the approval/max_turns/brain.log batch",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53238865863"
+  },
+  {
+   "kind": "code",
+   "area": "status-island",
+   "commit": "pending",
+   "note": "Windows Settings: island toggle (default on); new top-center status island window (island.html/css/js; transparent, always-on-top, never focused, waveform while recording, Stop button, driven by UiEvent); voice errors mapped by cause; hints for local model ConnectError (127.0.0.1) and HTTP 429"
+  },
+  {
+   "kind": "doc",
+   "path": "AGENTS.md",
+   "note": "cross-window protocol: read AGENTS.md, PROGRESS.md, state.json and the latest docs/handoff before work; write back real-device feedback, CI runs and decisions before ending"
   }
  ],
  "open_issues": [
@@ -231,7 +258,7 @@
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise)."
  ],
  "next_stage": "W3",
- "next_step": "Real-device trial of w3-0.6.0 done: tray OK; user reports (1) weak planner and local/offline models unusable, (2) too few turns (Background stopped at max_turns=6), (3) too many confirmations - wants permission levels. Implement W3-K (max_turns in Settings), W3-L (approval mode ask/auto/stepwise), and W3-J (local model setup/error clarity + persisted brain.log + voice diagnostics); then W3-G/E/F/D stage 2. FunASR Model License v1.1: w3-0.6.0 already shipped with SenseVoice, treat as accepted unless the user objects.",
+ "next_step": "Batch 02fa6a3 pushed (CI run 53238865863, scope=tests-only) with approval mode (ask/auto/stepwise), max_turns in Settings and persisted brain.log; island + voice error mapping committed next (pending CI). Wait for CI green, then trigger scope=all to build a new prerelease for real-device retest (voice transcription, island, max turns, approval). If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
