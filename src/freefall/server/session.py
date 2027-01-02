@@ -2946,6 +2946,12 @@ class Session:
         self.audio_overflow = False
         self.local_listener = listener
         listener.start()
+        if (warm := getattr(stt, "warm", None)) is not None:
+            async def _warm():
+                with suppress(Exception):
+                    await warm()
+
+            self._live_warm = asyncio.create_task(_warm())
         await self.emit("live.state", on=True, provider="local", fps=1, audio_rate=24000)
 
     async def local_utterance(self, text: str) -> None:

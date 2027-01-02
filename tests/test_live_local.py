@@ -81,6 +81,38 @@ def test_closing_while_speaking_stops_the_activity():
     assert session.utterances == []
 
 
+class SlowSTT:
+    def __init__(self):
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def transcribe(self, pcm, rate):
+        self.started.set()
+        await self.release.wait()
+        return "慢"
+
+
+def test_closing_while_transcribing_still_ends_the_activity():
+    async def run():
+        session, stt = FakeSession(), SlowSTT()
+        listener = LocalListener(session, stt, partial_every_s=5.0)
+        listener.start()
+        for _ in range(12):
+            listener.feed_audio(tone(0.1))
+            await asyncio.sleep(0.01)
+        for _ in range(24):
+            listener.feed_audio(b"\x00\x00" * (RATE // 10))
+            await asyncio.sleep(0.01)
+        await asyncio.wait_for(stt.started.wait(), 2)
+        await listener.close()
+        stt.release.set()
+        return session
+
+    session = asyncio.run(run())
+    assert ("live.activity", {"who": "user", "active": False}) in session.events
+    assert session.utterances == []
+
+
 def test_resume_words_are_recognised():
     for word in ["继续", "继续。", "接着", "继续刚才的", "Continue", "go on", "resume", "继续刚才的任务"]:
         assert is_resume(word), word

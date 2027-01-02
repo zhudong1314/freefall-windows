@@ -23,6 +23,7 @@ let hidePillTimer = null;
 let hidePanelTimer = null;
 let hitFrame = 0;
 let idleTimer = null;
+let thinkTimer = null;
 let startedAt = 0;
 let stateName = "idle";
 let detailText = "";
@@ -122,8 +123,17 @@ function paintWave() {
   }
 }
 
+function think() {
+  setState("thinking", tr("思考中…", "Thinking…"), "", keepTitle());
+  clearTimeout(thinkTimer);
+  thinkTimer = setTimeout(() => {
+    if (live.on && stateName === "thinking") setState("listening", tr("正在聆听…", "Listening…"), "", keepTitle());
+  }, 6000);
+}
+
 function setState(state, label, detail, title) {
   stateName = state;
+  if (state !== "thinking") clearTimeout(thinkTimer);
   if (detail !== undefined) detailText = detail || "";
   if (title !== undefined) titleText = title || "";
   if (state !== "idle" && !startedAt) startedAt = Date.now();
@@ -299,7 +309,7 @@ listen("live", (e) => {
     case "transcript":
       if (ev.role === "user") {
         live.user = ev.text || "";
-        if (ev.final) setState("thinking", tr("思考中…", "Thinking…"), "", keepTitle());
+        if (ev.final) think();
         else setState("listening", tr("正在听…", "Listening to you…"), "", keepTitle());
       } else {
         live.agent = ev.text || "";
@@ -310,7 +320,7 @@ listen("live", (e) => {
       if (ev.who === "user") {
         live.userActive = !!ev.active;
         if (ev.active) setState("listening", tr("正在听…", "Listening to you…"), "", keepTitle());
-        else if (!ev.interrupted) setState("thinking", tr("思考中…", "Thinking…"), "", keepTitle());
+        else if (!ev.interrupted) think();
       } else {
         live.agentActive = !!ev.active;
         if (ev.interrupted || !ev.active) {
