@@ -294,6 +294,15 @@ fn run_live(
                 });
             }
             Ok(Some(BrainEvent::Say(s))) => emit(UiEvent::Say { id: 0, text: s.text }),
+            Ok(Some(BrainEvent::Commands(_))) => live(LiveUi::Activity {
+                who: "agent".into(),
+                active: true,
+                interrupted: false,
+            }),
+            Ok(Some(BrainEvent::TaskUpdated(t))) => {
+                let active = !matches!(t.state.as_str(), "done" | "stopped" | "failed");
+                live(LiveUi::Activity { who: "agent".into(), active, interrupted: false });
+            }
             Ok(Some(BrainEvent::Error(e))) => {
                 let text = format!("{}: {}", e.code, e.message);
                 emit(UiEvent::Note { id: 0, text: text.clone() });

@@ -88,7 +88,8 @@ def test_resume_words_are_recognised():
 class FakeBrain:
     def __init__(self, busy=False, resume_title=None):
         self.live = None
-        self.local = None
+        self.local = False
+        self.local_listener = None
         self._live_starting = False
         self.stopping = False
         self.resume_title = resume_title
@@ -136,3 +137,43 @@ def test_stop_word_stops_without_starting_a_new_task():
     asyncio.run(Session.local_utterance(brain, "停止"))
     assert len(brain.stopped) == 1
     assert brain.started == []
+
+
+class FakeListenerBrain:
+    def __init__(self):
+        self.local = False
+        self.local_listener = None
+        self.live = None
+        self._live_starting = False
+        self.audio_overflow = True
+        self.events = []
+
+    def guard_tripped(self):
+        return False
+
+    def speech(self):
+        return FakeSTT()
+
+    def drop_audio(self):
+        pass
+
+    async def emit(self, kind, **data):
+        self.events.append((kind, data))
+
+
+def test_local_live_start_and_stop_report_live_state():
+    async def run():
+        brain = FakeListenerBrain()
+        await Session.local_live_start(brain)
+        assert brain.local_listener is not None
+        assert brain.local is False  # the no-WebSocket flag is untouched
+        assert brain.events[-1] == (
+            "live.state",
+            {"on": True, "provider": "local", "fps": 1, "audio_rate": 24000},
+        )
+        await Session.live_stop(brain)
+        assert brain.local_listener is None
+        assert brain.local is False
+        assert brain.events[-1] == ("live.state", {"on": False, "provider": "local"})
+
+    asyncio.run(run())

@@ -516,6 +516,11 @@ def cut_off_open(text: str) -> bool:
 
 
 class Session:
+    # Defaults for sessions built without __init__ (tests) and the two modes:
+    # `local` is the no-WebSocket flag, `local_listener` the on-device Live.
+    local_listener = None
+    resume_title: str | None = None
+
     def __init__(self, cfg, ws=None, task_ids=None, defer_task_path=False):
         # defer_task_path: the brain's WebSocket sessions (Hub), whose create
         # loads the task path once it answered. Any other session loads it now.
@@ -603,7 +608,7 @@ class Session:
         self.live = None
         # Always-on local listening (Live without a cloud model): VAD over the
         # live microphone stream with partial transcripts, no audio leaves.
-        self.local = None
+        self.local_listener = None
         # The task the user stopped or interrupted, so "继续/接着" can resume
         # it instead of starting from scratch. Cleared by any other request.
         self.resume_title: str | None = None
@@ -967,10 +972,10 @@ class Session:
                 raise ValueError("invalid PCM16")
             self.live.feed_audio(payload)
             return
-        if kind == 2 and self.local is not None:
+        if kind == 2 and self.local_listener is not None:
             if len(payload) % 2:
                 raise ValueError("invalid PCM16")
-            self.local.feed_audio(payload)
+            self.local_listener.feed_audio(payload)
             return
         if kind == 2:
             if len(payload) % 2:
@@ -1170,7 +1175,7 @@ class Session:
                 return
             if await self.answers_drive(text, "voice"):
                 return  # a yes or no to the open Drive ask, not a new task
-            if self.live is not None or self._live_starting or self.local is not None:
+            if self.live is not None or self._live_starting or self.local_listener is not None:
                 # A recording that ended as Live came on: Live hears the user
                 # now, so it starts no planner task next to it. A stop word
                 # and a Drive answer above still count.
@@ -2807,7 +2812,7 @@ class Session:
         if provider == "local":
             await self.local_live_start()
             return
-        if self.local is not None:
+        if self.local_listener is not None:
             await self.live_stop()  # one realtime mode at a time
         if self.live is not None or self._live_starting or self.guard_tripped():
             return  # on, or connecting: that start reports its own live.state
@@ -2911,7 +2916,7 @@ class Session:
 
     async def local_live_start(self):
         """Start always-on local listening: VAD + this computer's speech-to-text."""
-        if self.local is not None or self._live_starting or self.guard_tripped():
+        if self.local_listener is not None or self._live_starting or self.guard_tripped():
             return
         if self.live is not None:
             await self.live_stop()  # one realtime mode at a time
@@ -2926,7 +2931,7 @@ class Session:
         listener = LocalListener(self, stt)
         self.drop_audio()
         self.audio_overflow = False
-        self.local = listener
+        self.local_listener = listener
         listener.start()
         await self.emit("live.state", on=True, provider="local", fps=1, audio_rate=24000)
 
@@ -2968,11 +2973,11 @@ class Session:
             await self.emit("error", code="audio", message=_fit(describe_error(exc), "Task did not start."))
 
     async def live_stop(self, notify=True, *, disconnected=False, reason: str | None = None):
-        if self.local is not None:
-            listener, self.local = self.local, None
+        if self.local_listener is not None:
+            listener, self.local_listener = self.local_listener, None
             with suppress(Exception):
                 await listener.close()
-            if notify and self.local is None and self.live is None:
+            if notify and self.local_listener is None and self.live is None:
                 why = reason or ("live session closed" if disconnected else "")
                 detail = {"error": why} if why else {}
                 await self.emit("live.state", on=False, provider="local", **detail)
