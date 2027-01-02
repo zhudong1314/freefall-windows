@@ -47,7 +47,7 @@
   - 接管/后台模式按授权方式决定是否弹任务级授权窗；`ask` 保持原行为。
   - 大脑 stdout/stderr 持久化到 `<数据目录>\brain\brain.log`（仅当「在本机保存运行日志」开启）。
   - `AGENTS.md` 增加跨窗口续传规则（开工前读 5 份、收工前回写）；本真机反馈写入 `PROGRESS.md` / `state.json`。
-- `2491d0a`（已推送 `w1-merge-base`，CI run **53239236129**，tests-only，同时验证 `02fa6a3` + `2491d0a`）：
+- `2491d0a`（已推送 `w1-merge-base`，CI run **53239236129**，tests-only，✅ **全绿**：`brain-tests` success（约 47 分钟）、`rust-tests` success（cargo test 172 passed + workspace check + Tauri 层含灵动岛编译通过）；同时验证 `02fa6a3` + `2491d0a`）：
   - 设置 → 外观 新增「显示顶部灵动岛（任务状态胶囊）」开关（`island`，默认开）。
   - 新增顶部居中的状态胶囊窗口 `island`（Tauri 无边框透明、置顶、不抢焦点、主屏顶部居中；显示状态/步骤/任务标题、录音波形、停止按钮；由 `UiEvent` 驱动，`island.html/css/js`）。
   - 主面板语音错误按原因给出中文提示（没听到声音 / 模型未就绪 / 缺 Key / 设置无效 / 运行时加载失败），不再一律提示「语音识别还没配置好」。

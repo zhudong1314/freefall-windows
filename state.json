@@ -248,8 +248,8 @@
    "run_id": 53239236129,
    "scope": "tests-only",
    "commit": "2491d0a",
-   "conclusion": "pending",
-   "detail": "validates 02fa6a3 + 2491d0a: approval/max_turns/brain.log + status island + voice error mapping",
+   "conclusion": "success",
+   "detail": "brain-tests success (~47 min); rust-tests success (cargo test 172 passed + workspace check + Tauri layer check with status island); validates 02fa6a3 + 2491d0a (approval mode, max_turns, brain.log, status island, voice error mapping, local-model hints)",
    "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53239236129"
   }
  ],
@@ -268,7 +268,7 @@
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise)."
  ],
  "next_stage": "W3",
- "next_step": "Commits 02fa6a3 and 2491d0a pushed to w1-merge-base; CI run 53239236129 (scope=tests-only) validates both (approval mode ask/auto/stepwise, max_turns in Settings, persisted brain.log, top status island, voice error mapping, local-model hints). When green: trigger scope=all to build a new prerelease and ask the user to retest voice, island, max turns and approval. If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
+ "next_step": "CI run 53239236129 (scope=tests-only, commit 2491d0a) is green: brain-tests + rust-tests success, validating 02fa6a3 + 2491d0a. Next: trigger scope=all to build a new prerelease (e.g. tag w4-0.6.0) and ask the user to retest on real hardware: push-to-talk Chinese transcription, top status island, max turns setting, approval mode setting. If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
