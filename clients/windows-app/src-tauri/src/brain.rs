@@ -109,7 +109,8 @@ pub fn start(s: &Settings, secrets: &Secrets, resource_dir: Option<&Path>, data_
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let started = StartedBrain::start(cmd, addr, START_WAIT).map_err(|e| {
+    let log = s.log_sessions.then(|| data_dir.join("brain").join("brain.log"));
+    let started = StartedBrain::start_logging(cmd, addr, START_WAIT, log).map_err(|e| {
         if bundled {
             e
         } else {

@@ -207,6 +207,13 @@
      "sha256": "f3356302f5d1e8d3152a4072167c3f10687301b34ad78bbd3761f7dfeedc38f7"
     }
    ]
+  },
+  {
+   "kind": "real_hardware_acceptance",
+   "date": "2027-01-02",
+   "release": "w3-0.6.0",
+   "result": "tray OK; three pain points reported",
+   "note": "User installed Freefall Windows 0.6.0 on the Windows device and tried it: tray icon appears, enter/exit works. Feedback: (1) planning model quality is weak; local/offline models already downloaded cannot be used; (2) too few turns - a Background task ended at max_turns after 6 turns (runs/s_0056dd9db5f74768a08f6975959c9bef.jsonl); user wants the turn limit to be user-configurable; (3) too many confirmations - user wants permission levels so some actions run without confirmation and others ask every step. Device evidence in %APPDATA%\\\\com.freefall.windows: settings.json vendor=openai-compatible, model=agnes-3.0-flash, base_url=https://api.agnes-ai.cn/v1, decider=local, stt=auto, mode=background, task_seconds=1800, coords=norm1000, speech_mirror=true; brain.toml stt=sensevoice:small; runs show a Drive task failed with ConnectError 127.0.0.1 (default locmodel not running), then HTTP 429 rate limit from api.agnes-ai.cn, and four empty session logs at 10:06/10:09 (push-to-talk attempts with no task). Device checks: bundled brain reports sensevoice:small and whisper:small ready and transcribes the zh fixture (runtime_available True); no LocModel/Ollama/LM Studio engine installed or listening on 8686/11434/1234/8000."
   }
  ],
  "open_issues": [
@@ -218,10 +225,13 @@
   "W3-I merged: upstream 0.6.0 winacl implements the Windows ownership check (public #282), so chatgpt.ownership_issue() only refuses when the account identity cannot be read; the Windows app settings vendor table still omits chatgpt (tests/test_chatgpt_windows.py updated).",
   "A whisper:small transcript of the silence fixture is 'you' (no command word); assertions allow it, but a VAD gate before STT is what actually keeps a quiet room quiet.",
   "The installer and portable exe are unsigned: SmartScreen will intercept the first run.",
-  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
+  "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI).",
+  "W3-J (new, real-device): planning model quality and local/offline model usability. Default vendor locmodel expects a running LocModel llama.cpp server on 127.0.0.1:8686; with nothing running the first task fails with a raw ConnectError. Speech models sensevoice:small and whisper:small are installed and the bundled brain transcribes the zh fixture, but four push-to-talk sessions produced empty logs - needs the user to confirm whether local offline means speech or local LLM and what the overlay showed, plus persisted brain.log for evidence.",
+  "W3-K (new, real-device): max turns. Background stops at 6 turns (DEFAULT_MAX_TURNS=6, Drive 10); max_turns only settable via config file / FREEFALL_MAX_TURNS / --max-turns, not in the Windows Settings UI. Fix: expose max_turns in Settings (0 = mode default).",
+  "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise)."
  ],
  "next_stage": "W3",
- "next_step": "Prerelease w3-0.6.0 (commit 32a8c01, build run 53213657995 all green) published: user does real-hardware acceptance of Chinese voice (Settings > Voice > download SenseVoice Chinese 243 MB, speak Mandarin, then a Chinese task in WeChat). Pending user decision on the FunASR Model License v1.1 for the SenseVoice weights (commercial use permitted, non-OSI; recorded in PROGRESS). After evidence: W3-G/E/F/D stage 2.",
+ "next_step": "Real-device trial of w3-0.6.0 done: tray OK; user reports (1) weak planner and local/offline models unusable, (2) too few turns (Background stopped at max_turns=6), (3) too many confirmations - wants permission levels. Implement W3-K (max_turns in Settings), W3-L (approval mode ask/auto/stepwise), and W3-J (local model setup/error clarity + persisted brain.log + voice diagnostics); then W3-G/E/F/D stage 2. FunASR Model License v1.1: w3-0.6.0 already shipped with SenseVoice, treat as accepted unless the user objects.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",

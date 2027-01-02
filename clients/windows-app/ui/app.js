@@ -438,6 +438,8 @@ function fillSettings() {
   $("talkShortcut").value = s.talk_shortcut;
   $("panelShortcut").value = s.panel_shortcut;
   $("taskSeconds").value = s.task_seconds;
+  $("approval").value = ["ask", "auto", "stepwise"].includes(s.approval) ? s.approval : "ask";
+  $("maxTurns").value = s.max_turns || 0;
   $("overlay").checked = s.overlay;
   $("recordPanel").checked = !s.hide_from_capture;
   $("recordOverlay").checked = s.record_overlay;
@@ -541,6 +543,8 @@ async function saveSettings() {
     talk_shortcut: $("talkShortcut").value.trim(),
     panel_shortcut: $("panelShortcut").value.trim(),
     task_seconds: parseInt($("taskSeconds").value, 10) || 180,
+    approval: $("approval").value,
+    max_turns: Math.max(0, Math.min(100, parseInt($("maxTurns").value, 10) || 0)),
     overlay: $("overlay").checked,
     hide_from_capture: !$("recordPanel").checked,
     record_overlay: $("recordOverlay").checked,

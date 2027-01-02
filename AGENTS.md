@@ -8,6 +8,21 @@ Windows 代理 + Tauri 桌面界面 + Python 大脑，全部集在一个仓库�
 所以同步上游**不能用 `git merge`**，要用三方 apply：见 `docs/handoff/W1.md`。
 W1 之后本仓库的 Rust/Python 主体 = base **0.3.1**（`a85dec9`），界面层增量已回填。
 
+## 0. 跨窗口续传（开工必读 / 收工必写）
+
+**开工前按顺序读这 5 份，不要重新调试已记录的问题**：
+1. `AGENTS.md`（本文件）
+2. `PROGRESS.md`（人读的进度、证据、下一步第一件事）
+3. `state.json`（机读：artifacts / open_issues / next_step / 历史 CI run）
+4. `docs/handoff/` 最新一篇（W1.md / W2.md / W3.md）
+5. 当前分支最新提交（工作分支 `w1-merge-base`，`main` 只用于注册 workflow）
+
+**收工前必须回写**（否则下个窗口只能重来）：
+- 真机反馈、CI run 编号、关键决策、新发现的坑 → 同时写进 `PROGRESS.md` 和 `state.json`（`artifacts` 追加、`open_issues` 增删、更新 `next_step`）。
+- 只写结论和可复现证据（run id、提交号、日志路径、文件路径），不写对话过程。
+- 内部清单放仓库根目录，不放 `docs/`（`docs/` 是 GitHub Pages 站点根）。
+- 提交信息里写清「做了什么 / 证据 / 下一步」。
+
 ## 1. 环境事实
 
 - 开发容器是 **Linux，没有 Windows**：不能构建、不能运行、不能测试任何 Windows 产物。

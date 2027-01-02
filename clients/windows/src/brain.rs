@@ -10,7 +10,8 @@
 //!
 //! OS-neutral: the tests stand a shell script in for the brain's Python.
 
-use std::io::{BufRead, BufReader, Read};
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -76,7 +77,14 @@ pub struct StartedBrain {
 impl StartedBrain {
     /// Start `cmd` and wait up to `wait` for it to listen at `addr`. The
     /// error says why it did not, with what the brain printed.
-    pub fn start(mut cmd: Command, addr: SocketAddr, wait: Duration) -> Result<Self, String> {
+    pub fn start(cmd: Command, addr: SocketAddr, wait: Duration) -> Result<Self, String> {
+        Self::start_logging(cmd, addr, wait, None)
+    }
+
+    /// Like `start`, and also writes every line the brain prints to `log`
+    /// (truncated on each start), so a later session can read what happened
+    /// without reproducing the task.
+    pub fn start_logging(mut cmd: Command, addr: SocketAddr, wait: Duration, log: Option<PathBuf>) -> Result<Self, String> {
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -89,12 +97,18 @@ impl StartedBrain {
                 )
             })?;
         let output = Arc::new(Mutex::new(Vec::new()));
+        let log = log.and_then(|p| {
+            if let Some(dir) = p.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            File::create(&p).ok().map(|f| Arc::new(Mutex::new(f)))
+        });
         let mut readers = Vec::new();
         if let Some(out) = child.stdout.take() {
-            readers.push(read_lines(out, output.clone()));
+            readers.push(read_lines(out, output.clone(), log.clone()));
         }
         if let Some(err) = child.stderr.take() {
-            readers.push(read_lines(err, output.clone()));
+            readers.push(read_lines(err, output.clone(), log.clone()));
         }
         let mut brain = StartedBrain { child, output, readers };
         let start = Instant::now();
@@ -221,13 +235,19 @@ impl Drop for StartedBrain {
     }
 }
 
-fn read_lines(stream: impl Read + Send + 'static, output: Arc<Mutex<Vec<String>>>) -> JoinHandle<()> {
+fn read_lines(stream: impl Read + Send + 'static, output: Arc<Mutex<Vec<String>>>, log: Option<Arc<Mutex<File>>>) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(stream);
         let mut buf = Vec::new();
         while matches!(reader.read_until(b'\n', &mut buf), Ok(n) if n > 0) {
             let line = String::from_utf8_lossy(&buf).trim_end().to_string();
             buf.clear();
+            if let Some(f) = &log
+                && let Ok(mut f) = f.lock()
+            {
+                let _ = writeln!(f, "{line}");
+                let _ = f.flush();
+            }
             let mut lines = output.lock().unwrap_or_else(|e| e.into_inner());
             lines.push(line);
             if lines.len() > KEEP_LINES {

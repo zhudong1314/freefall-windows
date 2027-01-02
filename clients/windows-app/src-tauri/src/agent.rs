@@ -89,6 +89,8 @@ pub struct TaskOptions {
     pub private: Option<String>,
     /// The user accepted Drive mode in Settings.
     pub drive_consent: bool,
+    /// Settings approval mode: `ask`, `auto` or `stepwise`.
+    pub approval: String,
     pub seconds: u64,
 }
 
@@ -304,17 +306,23 @@ fn run_task(
     }
     let inbox = ConfirmInbox(confirms.clone());
     if matches!(opts.mode, Mode::Drive | Mode::Background) {
-        let mode = if opts.mode == Mode::Drive { "接管" } else { "后台" };
-        let instruction = text.as_deref().unwrap_or("刚刚录制的语音指令");
-        let summary = format!("{mode} · {scope_text}\n{instruction}");
-        let choice = inbox.ask(emit, id, true, summary, 60.0, &mut cancelled);
-        if cancelled() {
-            return Ok("已停止".into());
-        }
-        let stepwise = match choice {
-            Approval::Allow if cfg.owner_token.is_some() => false,
-            Approval::Allow | Approval::Stepwise => true,
-            Approval::Deny => return Ok("本次任务未授权或已超时，未执行操作".into()),
+        let stepwise = match opts.approval.as_str() {
+            "auto" => false,
+            "stepwise" => true,
+            _ => {
+                let mode = if opts.mode == Mode::Drive { "接管" } else { "后台" };
+                let instruction = text.as_deref().unwrap_or("刚刚录制的语音指令");
+                let summary = format!("{mode} · {scope_text}\n{instruction}");
+                let choice = inbox.ask(emit, id, true, summary, 60.0, &mut cancelled);
+                if cancelled() {
+                    return Ok("已停止".into());
+                }
+                match choice {
+                    Approval::Allow if cfg.owner_token.is_some() => false,
+                    Approval::Allow | Approval::Stepwise => true,
+                    Approval::Deny => return Ok("本次任务未授权或已超时，未执行操作".into()),
+                }
+            }
         };
         // The authenticated brain still enforces hard denials and mandatory
         // close/quit checks. Never fabricate affirmative replies to those.

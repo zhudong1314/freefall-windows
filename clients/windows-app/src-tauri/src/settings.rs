@@ -87,6 +87,12 @@ pub struct Settings {
     pub panel_shortcut: String,
     /// The longest a task may run, in seconds.
     pub task_seconds: u64,
+    /// How Drive and Background tasks are approved: `ask` (a prompt before
+    /// every task), `auto` (run without asking; only actions the gate always
+    /// asks about still ask) or `stepwise` (ask before every protected step).
+    pub approval: String,
+    /// Most turns one task may take; 0 keeps the mode default.
+    pub max_turns: u32,
     /// Show the companion and drawings on screen.
     pub overlay: bool,
     /// Existing main-panel preference. Windows applies it to all capture clients.
@@ -118,6 +124,8 @@ impl Default for Settings {
             talk_shortcut: "Ctrl+Alt+Space".into(),
             panel_shortcut: "Ctrl+Alt+F".into(),
             task_seconds: 180,
+            approval: "ask".into(),
+            max_turns: 0,
             overlay: true,
             hide_from_capture: true,
             record_overlay: false,
@@ -179,6 +187,10 @@ impl Settings {
             self.mode = "dry-run".into();
         }
         self.task_seconds = self.task_seconds.clamp(10, 1800);
+        if !matches!(self.approval.as_str(), "ask" | "auto" | "stepwise") {
+            self.approval = d.approval;
+        }
+        self.max_turns = self.max_turns.min(100);
         if !matches!(self.coords.as_str(), "auto" | "pixels" | "norm1000") {
             self.coords = "auto".into();
         }
@@ -285,6 +297,9 @@ pub fn brain_toml(s: &Settings, data_dir: &Path, has_key: &dyn Fn(&str) -> bool,
     }
     t.push_str(&format!("coordinate_space = {}\n", toml_str(&s.coords)));
     t.push_str(&format!("max_seconds = {}\n", s.task_seconds));
+    if s.max_turns > 0 {
+        t.push_str(&format!("max_turns = {}\n", s.max_turns));
+    }
     t.push_str(&format!("log_sessions = {}\n", s.log_sessions));
     t.push_str(&format!("data_dir = {}\n", toml_str(&data_dir.to_string_lossy())));
     t.push_str(&format!("runs_dir = {}\n", toml_str(&data_dir.join("runs").to_string_lossy())));
@@ -405,5 +420,31 @@ mod tests {
         assert!(t.contains("data_dir = \"C:\\\\Users\\\\me\\\\AppData\\\\Roaming\\\\ff\""), "{t}");
         assert!(t.contains("[base_urls]\n\"openai-compatible\" = \"https://api.siliconflow.cn/v1\""), "{t}");
         assert!(!t.to_lowercase().contains("api_key"));
+    }
+
+    #[test]
+    fn approval_and_turn_limit_round_trip() {
+        let d = Settings::default();
+        assert_eq!((d.approval.as_str(), d.max_turns), ("ask", 0));
+        let odd = Settings {
+            approval: "yolo".into(),
+            max_turns: 500,
+            ..Settings::default()
+        }
+        .normalized();
+        assert_eq!((odd.approval.as_str(), odd.max_turns), ("ask", 100));
+        let s = Settings {
+            approval: "stepwise".into(),
+            max_turns: 25,
+            ..Settings::default()
+        };
+        let t = brain_toml(&s, Path::new("C:\\ff"), &|_| false, None);
+        assert!(t.contains("max_turns = 25\n"), "{t}");
+        let auto = Settings {
+            approval: "auto".into(),
+            ..Settings::default()
+        };
+        let t = brain_toml(&auto, Path::new("C:\\ff"), &|_| false, None);
+        assert!(!t.contains("max_turns"), "{t}");
     }
 }

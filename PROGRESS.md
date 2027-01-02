@@ -28,6 +28,24 @@
 - 本地服务探测（1 条）：上游新测试不知道本仓库多出 `locmodel`（默认 `127.0.0.1:8686`）；`tests/test_doctor_local_servers.py` 的 loopback 计数 2 → 3 并补清 `FREEFALL_LOCMODEL_BASE_URL`。
 - 超时：整套 Python 测试在 Windows runner 需约 45 分钟，`brain-tests` `timeout-minutes` 40 → 75（`tests/test_ci_gate.py` 24 条自检通过）。
 
+## W3 真机试用反馈（w3-0.6.0，2027-01-02，待处理）
+
+用户已装 `w3-0.6.0`（含 SenseVoice 预发布）并做了初步试用。
+
+| 反馈 | 用户原话/现象 | 真机证据（`%APPDATA%\com.freefall.windows\`） | 对应工作 |
+|---|---|---|---|
+| 托盘/进出正常 | 「它在托盘里面是可以有，就是能正常进入退出的」 | 安装、启动、退出正常 | ✅ 已确认 |
+| 规划模型不太好 | 「它的语言模型并不是很好」 | `settings.json`：`vendor=openai-compatible`、`model=agnes-3.0-flash`、`base_url=https://api.agnes-ai.cn/v1`；运行 `s_c7f182…jsonl` 出现 `HTTP 429 … 免费用户的 API 速率限制` | W3-J 模型质量/服务商提示 |
+| 本地离线模型用不了 | 「那些本地离线啊什么的，明明已经下载了，但是使用不了」 | `brain.toml`：`stt = "sensevoice:small"`；`~/.freefall/models/` 里 SenseVoice（243 MB）与 Whisper Small（250 MB）文件齐全；`runs/` 有 4 个 0 行日志（10:06、10:09，疑似按住说话未出任务）；首次 Drive 任务 `s_e91ce4…jsonl` 报 `ConnectError: All connection attempts failed (127.0.0.1)`（默认 LocModel 未运行）。真机实测：随包大脑 `speech-model status` 显示 `sensevoice:small ready`、`whisper:small ready`，`runtime_available=True`，用 `zh_open_type.wav` 真转写成功（"打开记事本"，24 kHz 路径同样通过）；本机没有安装/监听 LocModel、Ollama、LM Studio（8686/11434/1234/8000 均无）。**待用户确认「本地离线」指语音模型还是本地大模型，以及按住说话时浮层提示了什么** | W3-J 本地模型可用性/诊断 |
+| 执行轮次太少 | 「只能执行个几轮。这个我觉得可以让用户去自己决定执行多少轮，而不是一个默认的」 | 运行 `s_0056dd…jsonl`：`run_done.status="max_turns"`、`turns=6`（后台模式默认 `DEFAULT_MAX_TURNS=6`，接管 10；只有配置文件 / `FREEFALL_MAX_TURNS` / `--max-turns` 可改，Windows 设置页没有入口） | W3-K 设置页暴露最大轮次（0=默认） |
+| 确认太频繁 | 「确认那一步，我觉得没有必要去都确认，或者说可以给它设置不同的权限。有的权限就是不需要点确认，它就自动去执行，有的需要每一步的确认」 | 代码：接管/后台模式每次任务开始前都弹授权窗（`agent.rs`），选项只有「允许本次任务（关闭逐步确认）/ 逐步确认 / 取消」，没有持久设置 | W3-L 授权方式设置：每次询问 / 自动执行（仅高风险操作确认）/ 逐步确认 |
+
+**下一步第一件事**：
+1. W3-K：Windows 设置页增加「最大执行轮次」（0 = 默认：后台 6 / 接管 10），写入 `brain.toml` 的 `max_turns`。
+2. W3-L：Windows 设置页增加「任务授权方式」（每次任务前询问 / 自动执行，仅高风险操作确认 / 逐步确认），接管与后台模式按该设置决定是否弹任务级授权窗。
+3. W3-J：先确认用户说的「本地离线」是语音模型还是本地大模型；把 `brain.log` 落到数据目录（受「在本机保存运行日志」开关控制）便于下次取证；为 `127.0.0.1` 连接失败和 429 给出明确中文指引。
+4. 再做 W3-G（中文 app 元素表与点击）、E、F、D 阶段 2。
+
 ## 当前阶段
 
 **W3 — 地基与稳定性：进行中**（分支 `w1-sync`）
@@ -130,13 +148,9 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 
 ## 下一步第一件事（W3）
 
-> W1 合并 0.6.0（run 53172190319）与中文语音 `sensevoice:small`（run 53187719479 / 53187746301）均已完成并通过。
-> 用户已回传真机验收"验完了"；下一步按真机证据推进 W3-G/E/F/D 阶段 2。
-> 注意：w2-0.3.1 预发布构建于中文语音合入之前，**不含 SenseVoice**——要在真机测中文识别需先跑一次 `scope=all` 出新安装包。
-
-1. 收集用户真机验收明细（清单 1–7 各项结果、微信点击是否准/是否抢鼠标、`%APPDATA%\com.freefall.windows\` 内容）。
-2. 触发 `scope=all` 构建含 SenseVoice 的新安装包，供用户在真机复测中文语音（托盘浮层 + 按住说话出中文字）。
-3. 按真机证据推进 W3-G（中文 app 元素表与点击适配）、E/F、D 阶段 2——只做证明确有痛点的。
+> 最新：`w3-0.6.0`（commit `32a8c01`，构建 run 53213657995）已发预发布，用户已真机试用并回传三条痛点（见上节「W3 真机试用反馈」）。
+> 当前优先：W3-K 最大轮次设置 → W3-L 授权方式设置 → W3-J 本地模型可用性/诊断 → 再按证据做 W3-G/E/F/D 阶段 2。
+> 注意：w2-0.3.1 预发布构建于中文语音合入之前，**不含 SenseVoice**；真机测中文识别请用 `w3-0.6.0`。
 
 ## 关键决策
 

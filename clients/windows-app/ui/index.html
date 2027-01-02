@@ -168,6 +168,15 @@
           <label class="check"><input type="checkbox" id="driveAccepted"><span data-en="Allow Drive to control the mouse and keyboard">允许接管模式控制鼠标和键盘</span></label>
           <p class="hint" data-en="Press Esc twice to stop. Review each task before granting access.">开始前请核对任务和共享范围。双按 Esc 可立即停止。</p>
           <label><span data-en="Task time limit (seconds)">单个任务最长运行时间（秒）</span><input id="taskSeconds" type="number" min="10" max="1800"></label>
+          <label><span data-en="Task approval">任务授权方式</span>
+            <select id="approval">
+              <option value="ask" data-en="Ask before every task">每次任务开始前询问</option>
+              <option value="auto" data-en="Run automatically (only high-risk actions ask)">自动执行（仅高风险操作确认）</option>
+              <option value="stepwise" data-en="Confirm every protected step">逐步确认（每一步都询问）</option>
+            </select>
+          </label>
+          <p class="hint" data-en="Auto-run still asks before sending, deleting, paying, closing or quitting. Press Esc twice to stop at any time.">自动执行时，发送、删除、付款、关闭或退出程序等操作仍会确认。双按 Esc 可随时停止。</p>
+          <label><span data-en="Max turns per task (0 = default: Background 6, Drive 10)">最大执行轮次（0 = 默认：后台 6 / 接管 10）</span><input id="maxTurns" type="number" min="0" max="100" step="1"></label>
         </section>
         <section class="card">
           <h3 data-en="Diagnostics">诊断</h3>

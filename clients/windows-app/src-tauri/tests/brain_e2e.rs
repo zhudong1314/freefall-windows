@@ -93,6 +93,7 @@ fn tasks_run_against_the_real_brain() {
         mode,
         private: None,
         drive_consent: true,
+        approval: "ask".into(),
         seconds: 40,
     };
 
@@ -295,6 +296,7 @@ fn locmodel_is_found_and_plans() {
                 mode: Mode::DryRun,
                 private: None,
                 drive_consent: false,
+                approval: "ask".into(),
                 seconds: 40,
             },
         )
@@ -317,6 +319,7 @@ fn locmodel_is_found_and_plans() {
                 mode: Mode::Drive,
                 private: None,
                 drive_consent: true,
+                approval: "ask".into(),
                 seconds: 40,
             },
         )
@@ -335,6 +338,7 @@ fn locmodel_is_found_and_plans() {
             mode: Mode::Drive,
             private: None,
             drive_consent: true,
+            approval: "ask".into(),
             seconds: 40,
         }).unwrap();
         let events = finish_with(&agent, &events, id, choice);
@@ -386,6 +390,7 @@ fn local_vision_drive_with_speech_enabled() {
                 mode: Mode::Drive,
                 private: None,
                 drive_consent: true,
+                approval: "ask".into(),
                 seconds: 45,
             },
         )
@@ -432,6 +437,7 @@ fn repeated_windows_capture() {
                     mode: Mode::DryRun,
                     private: None,
                     drive_consent: false,
+                    approval: "ask".into(),
                     seconds: 20,
                 },
             )
