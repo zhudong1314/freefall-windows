@@ -60,8 +60,10 @@
 - 真机语音排查结论：随包大脑 `runtime_available=True`、`sensevoice:small ready`、`whisper:small ready`；用 `zh_open_type.wav` 走 16 kHz 与 24 kHz（含 `EarlyTranscriber` 提前转写路径）均转写成功。因此问题更可能在录音/权限/按住时长，或旧错误提示误导（一律说「语音识别还没配置好」）。已改为按原因提示并把大脑日志落盘，下次真机试用可定位。
 
 **下一步第一件事**：
-1. 等本次 CI（tests-only）变绿；绿后打 `scope=all` 新包供真机复测：语音转文字、灵动岛、最大轮次、授权方式。
-2. 真机复测若语音仍失败，读 `<数据目录>\brain\brain.log` 定位（No speech heard / 模型错误 / 权限）。
+1. ✅ 新包已构建：run **53247443186**（`scope=all`，commit `048da67`）全绿（`brain-tests`、`speech-tests`、`rust-tests`、`build` 全 success，30 秒冒烟通过）。
+   - 产物在 CI artifact `freefall-windows-21`（264 MB，`dist/`）：`Freefall-Windows-0.6.0-setup.exe`（sha256 `a90265d8…7306`）、`Freefall-Windows-0.6.0-portable.zip`（sha256 `db498565…3b4f`）、`SHA256SUMS`。
+   - 尚未发 Release：本机从 GitHub 下载大文件约 55 KB/s，由用户自行下载 artifact 真机复测。
+2. 用户真机复测：按住说话出中文字、顶部灵动岛、最大轮次、授权方式；若语音仍失败，读 `%APPDATA%\com.freefall.windows\brain\brain.log` 定位（No speech heard / 模型错误 / 权限）。
 3. 再做 W3-G（中文 app 元素表与点击）、E、F、D 阶段 2，以及界面/架构整理。
 
 ## 当前阶段

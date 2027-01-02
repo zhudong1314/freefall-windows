@@ -251,6 +251,24 @@
    "conclusion": "success",
    "detail": "brain-tests success (~47 min); rust-tests success (cargo test 172 passed + workspace check + Tauri layer check with status island); validates 02fa6a3 + 2491d0a (approval mode, max_turns, brain.log, status island, voice error mapping, local-model hints)",
    "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53239236129"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53247443186,
+   "scope": "all",
+   "commit": "048da67",
+   "conclusion": "success",
+   "detail": "all four jobs green: brain-tests success (~50 min), speech-tests success, rust-tests success, build success (setup exe + portable zip + SHA256SUMS + 30 s smoke alive); ships approval mode, max_turns, brain.log, top status island, voice error mapping",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53247443186"
+  },
+  {
+   "kind": "artifact",
+   "run_id": 53247443186,
+   "artifact_id": 18444669591,
+   "name": "freefall-windows-21",
+   "bytes": 264091350,
+   "note": "CI artifact dist/: Freefall-Windows-0.6.0-setup.exe sha256 a90265d8ec1e02ebc4ed2b1fc37131039793adb596614820f5299f7f77d37306; Freefall-Windows-0.6.0-portable.zip sha256 db498565a3edfeda6a32717e9f56a2d0c2f7a769fbea05dfac9d4a3279913b4f; SHA256SUMS. Not published as a Release yet: local download from GitHub is ~55 KB/s and the user downloads the artifact themselves."
   }
  ],
  "open_issues": [
@@ -268,7 +286,7 @@
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise)."
  ],
  "next_stage": "W3",
- "next_step": "CI run 53239236129 (scope=tests-only, commit 2491d0a) is green: brain-tests + rust-tests success, validating 02fa6a3 + 2491d0a. Next: trigger scope=all to build a new prerelease (e.g. tag w4-0.6.0) and ask the user to retest on real hardware: push-to-talk Chinese transcription, top status island, max turns setting, approval mode setting. If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
+ "next_step": "Run 53247443186 (scope=all, commit 048da67) is fully green and built the new package (approval mode, max_turns, brain.log, status island, voice error mapping). The user downloads CI artifact freefall-windows-21 (dist/) themselves for real-hardware retest: Chinese push-to-talk, status island, max turns, approval mode; if voice fails read <data>/brain/brain.log. After retest: publish a prerelease if wanted, then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
