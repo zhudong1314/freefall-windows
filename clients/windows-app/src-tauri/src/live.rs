@@ -151,6 +151,12 @@ fn run_live(
     let LiveJob { provider, speak, opts } = job;
     stop.store(false, Ordering::SeqCst);
     interrupt.store(false, Ordering::SeqCst);
+    if opts.mode == Mode::Background && opts.private.is_none() {
+        return Err("后台模式只能操作一个应用：先在“共享范围”里选一个应用".into());
+    }
+    if opts.mode == Mode::Drive && !opts.drive_consent {
+        return Err("接管模式需要先在设置里阅读并同意说明".into());
+    }
     let prepared = factory(&opts)?;
     let mut cfg = ClientConfig::new(crate::CLIENT_NAME);
     cfg.mode = opts.mode;
@@ -197,7 +203,11 @@ fn run_live(
             emit(UiEvent::Overlay { id: 0, shape });
         }));
     }
-    let player = Arc::new(Mutex::new(Player::start().ok()));
+    let player = Arc::new(Mutex::new(if provider.as_deref() == Some("local") {
+        None // local listening has no voice output: do not open the speaker
+    } else {
+        Player::start().ok()
+    }));
     {
         let player = player.clone();
         c.set_voice_handler(Box::new(move |pcm| {
