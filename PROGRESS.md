@@ -224,3 +224,6 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 - **本地实时加固**：`stt=off` 时明确报 "Pick a speech model..." 不再假启动；任务运行中听到「继续」不再停掉当前任务；用户活动状态用 `_activity` 按变化上报（转写中被关闭也不会让波形卡住）；转写错误带 `describe_error`（截断 240）；音频队列 60 块（约 6 秒）；开启本地实时时后台 `warm()` 预热语音模型，首条字幕更快。
 - **灵动岛**：用户 final 字幕/说话结束进入「思考中」后 6 秒无 agent 事件自动回落「正在聆听」，避免说「停止」等不启动任务时卡在思考中。
 - **本地验证**：`tests/test_live_local.py` 12/12（新增 off 拒绝、忙时继续、owner 云端 Live 放行、无 provider 仍拒绝、转写中关闭活动结束）；原 `test_live.py` 6 条失败用例全过；`cargo test --lib` 23 passed；无头 Edge 灵动岛 8 状态预览通过；`py_compile` / `node --check` 通过。
+
+- **提交 `69a71b0`**：`live.rs` 实时会话补上后台模式需先选共享应用、接管模式需先同意说明的前置校验（与普通任务一致）；本地实时不再打开扬声器设备（无语音输出，避免无输出设备时白等 5 秒）。
+- **最终验证 run 53286896946**（`69a71b0`，scope=all，2027-01-02 10:49Z 启动）：**四 job 全绿**——`brain-tests` success（~48 分钟）、`speech-tests` success、`rust-tests` success、`build` success（NSIS setup exe + 便携 zip + SHA256SUMS + 30 秒冒烟）。产物 artifact **`freefall-windows-28`**（264 MB，id `18462730041`，2027-01-16 过期）。真机复测清单见 `state.json` 的 `next_step`。
