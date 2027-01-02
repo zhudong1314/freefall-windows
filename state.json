@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "e79ebb2",
+ "commit": "69a71b0",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -310,6 +310,33 @@
    "kind": "note",
    "commit": "8b7d91d/e79ebb2",
    "note": "Quality fixes after the Session.local fix: owner explicit cloud Live allowed with local STT (was refused when stt=sensevoice:small), Gemini Duplex spec fixed to gemini-duplex:gemini-live-duplex-1, realtime_speak default true, local live off-STT refusal + resume-while-busy guard + _activity tracking + model warm + queue 60, island think fallback after 6 s. Local tests: test_live_local 12/12, 6 old live cases pass, cargo lib 23 pass, headless island preview 8 states pass."
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53280805729,
+   "scope": "all",
+   "commit": "3ebd45e",
+   "conclusion": "failure",
+   "detail": "rust-tests/speech-tests/build green (artifact freefall-windows-26); brain-tests 1 failed / 17832 passed / 246 skipped (47m08s). All 17 failures from run 53273056033 are gone; the only failure is tests/test_cli_capture_loss.py::test_capture_loss[startup] (turns == [1], got [2]; fps=100 capture thread vs planner startup race; passes 5/5 locally with pytest, unrelated to this change).",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53280805729"
+  },
+  {
+   "kind": "artifact",
+   "run_id": 53280805729,
+   "artifact_id": 18459411751,
+   "name": "freefall-windows-26",
+   "bytes": 264274862,
+   "note": "dist/: setup exe + portable zip + SHA256SUMS; built from 3ebd45e (d467729 fix + docs), before the 8b7d91d/e79ebb2/69a71b0 quality commits"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53286684972,
+   "scope": "all",
+   "commit": "e8ecad5",
+   "conclusion": "cancelled",
+   "detail": "cancelled by the newer dispatch (concurrency cancel-in-progress) after 69a71b0 added live.rs mode guards and local-mode no-speaker."
   }
  ],
  "open_issues": [
@@ -326,10 +353,11 @@
   "W3-K (new, real-device): max turns. Background stops at 6 turns (DEFAULT_MAX_TURNS=6, Drive 10); max_turns only settable via config file / FREEFALL_MAX_TURNS / --max-turns, not in the Windows Settings UI. Fix: expose max_turns in Settings (0 = mode default).",
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise).",
   "W4 realtime voice (local + cloud Live) and the pure-black 4-tier island need real-hardware retest on the d467729 build: local listening with SenseVoice captions, speaking interrupts a task and \"继续\" resumes it, cloud Live with a Gemini/OpenAI key, island tiers/click-through/drag, settings realtime card. Settings has no realtime field yet so it defaults to local and is off until the user presses the Live button. Quality fixes in e79ebb2 address cloud Live being refused with local STT (owner explicit choice), the unknown Gemini Duplex vendor and realtime_speak default; these also need real-device retest.",
-  "W4 realtime voice + island are verified only by Python unit tests, cargo check/tests and a headless Edge mock preview; cloud Live (Gemini/OpenAI) has never run against a real key."
+  "W4 realtime voice + island are verified only by Python unit tests, cargo check/tests and a headless Edge mock preview; cloud Live (Gemini/OpenAI) has never run against a real key.",
+  "Flaky on CI only: tests/test_cli_capture_loss.py::test_capture_loss[startup] failed once in run 53280805729 (turns [2] instead of [1]) and passed 5/5 locally. If it repeats, look at the fps=100 capture thread / planner startup race, not at the realtime changes."
  ],
  "next_stage": "W3",
- "next_step": "Run 53280805729 (scope=all, head 3ebd45e = d467729 Session.local fix) is in progress to confirm brain-tests is green. Latest head is e79ebb2 (quality fixes: cloud Live with local STT, Gemini Duplex spec, realtime_speak default, local live polish, island think fallback). After 53280805729 finishes, dispatch a new scope=all run on e79ebb2 (do NOT dispatch earlier: concurrency cancel-in-progress would kill the running one), download the new artifact, report to the user for real-device retest of realtime voice + pure-black island, and record the runs/artifacts here.",
+ "next_step": "Run 53286896946 (scope=all, commit 69a71b0, started 2027-01-02 10:49Z) is the final verification run for the realtime + island work (d467729 Session.local fix, 8b7d91d/e79ebb2 quality fixes, 69a71b0 live.rs guards). brain-tests takes ~47 min. When green: download the new artifact, record run/artifact here, and send the user the real-device retest checklist (local listening with SenseVoice captions, speak to interrupt, say continue to resume, cloud Live with a Gemini/OpenAI key after switching stt/mode as needed, pure-black island tiers/click-through/drag, settings realtime card).",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
