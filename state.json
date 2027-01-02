@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "3ebd45e",
+ "commit": "e79ebb2",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -305,6 +305,11 @@
    "name": "freefall-windows-25",
    "bytes": 264267242,
    "note": "built even though brain-tests failed; superseded by the d467729 fix run"
+  },
+  {
+   "kind": "note",
+   "commit": "8b7d91d/e79ebb2",
+   "note": "Quality fixes after the Session.local fix: owner explicit cloud Live allowed with local STT (was refused when stt=sensevoice:small), Gemini Duplex spec fixed to gemini-duplex:gemini-live-duplex-1, realtime_speak default true, local live off-STT refusal + resume-while-busy guard + _activity tracking + model warm + queue 60, island think fallback after 6 s. Local tests: test_live_local 12/12, 6 old live cases pass, cargo lib 23 pass, headless island preview 8 states pass."
   }
  ],
  "open_issues": [
@@ -320,11 +325,11 @@
   "W3-J (new, real-device): planning model quality and local/offline model usability. Default vendor locmodel expects a running LocModel llama.cpp server on 127.0.0.1:8686; with nothing running the first task fails with a raw ConnectError. Speech models sensevoice:small and whisper:small are installed and the bundled brain transcribes the zh fixture, but four push-to-talk sessions produced empty logs - needs the user to confirm whether local offline means speech or local LLM and what the overlay showed, plus persisted brain.log for evidence.",
   "W3-K (new, real-device): max turns. Background stops at 6 turns (DEFAULT_MAX_TURNS=6, Drive 10); max_turns only settable via config file / FREEFALL_MAX_TURNS / --max-turns, not in the Windows Settings UI. Fix: expose max_turns in Settings (0 = mode default).",
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise).",
-  "W4 realtime voice (local + cloud Live) and the pure-black 4-tier island need real-hardware retest on the d467729 build: local listening with SenseVoice captions, speaking interrupts a task and \"继续\" resumes it, cloud Live with a Gemini/OpenAI key, island tiers/click-through/drag, settings realtime card. Settings has no realtime field yet so it defaults to local and is off until the user presses the Live button.",
+  "W4 realtime voice (local + cloud Live) and the pure-black 4-tier island need real-hardware retest on the d467729 build: local listening with SenseVoice captions, speaking interrupts a task and \"继续\" resumes it, cloud Live with a Gemini/OpenAI key, island tiers/click-through/drag, settings realtime card. Settings has no realtime field yet so it defaults to local and is off until the user presses the Live button. Quality fixes in e79ebb2 address cloud Live being refused with local STT (owner explicit choice), the unknown Gemini Duplex vendor and realtime_speak default; these also need real-device retest.",
   "W4 realtime voice + island are verified only by Python unit tests, cargo check/tests and a headless Edge mock preview; cloud Live (Gemini/OpenAI) has never run against a real key."
  ],
  "next_stage": "W3",
- "next_step": "CI run 53280805729 (scope=all, commit 3ebd45e = d467729 fix + docs) was started 2027-01-02 09:51Z; brain-tests takes ~55 min. Check: gh run view 53280805729 -R zhudong1314/freefall-windows --json status,conclusion,jobs. If green, download artifact freefall-windows-XX (dist/: setup exe + portable zip + SHA256SUMS), report to the user for real-hardware retest of realtime voice and the pure-black island (see open_issues), then record the run/artifact in PROGRESS.md and state.json. If brain-tests still fails, download the brain-tests job log and inspect the remaining failures (the 17 in run 53273056033 were all the Session.local collision fixed in d467729).",
+ "next_step": "Run 53280805729 (scope=all, head 3ebd45e = d467729 Session.local fix) is in progress to confirm brain-tests is green. Latest head is e79ebb2 (quality fixes: cloud Live with local STT, Gemini Duplex spec, realtime_speak default, local live polish, island think fallback). After 53280805729 finishes, dispatch a new scope=all run on e79ebb2 (do NOT dispatch earlier: concurrency cancel-in-progress would kill the running one), download the new artifact, report to the user for real-device retest of realtime voice + pure-black island, and record the runs/artifacts here.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
