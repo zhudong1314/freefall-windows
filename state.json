@@ -2,7 +2,7 @@
  "stage": "W3",
  "stage_status": "in_progress",
  "branch": "w1-merge-base",
- "commit": "d467729",
+ "commit": "3ebd45e",
  "repo": "github.com/zhudong1314/freefall-windows",
  "artifacts": [
   {
@@ -324,7 +324,7 @@
   "W4 realtime voice + island are verified only by Python unit tests, cargo check/tests and a headless Edge mock preview; cloud Live (Gemini/OpenAI) has never run against a real key."
  ],
  "next_stage": "W3",
- "next_step": "Commit d467729 fixes the Session.local collision (listener is now local_listener) and is being re-verified with a scope=all Windows Build run. When brain-tests is green, download the new artifact (setup exe + portable zip) for real-hardware retest of realtime voice and the pure-black island (see open_issues).",
+ "next_step": "CI run 53280805729 (scope=all, commit 3ebd45e = d467729 fix + docs) was started 2027-01-02 09:51Z; brain-tests takes ~55 min. Check: gh run view 53280805729 -R zhudong1314/freefall-windows --json status,conclusion,jobs. If green, download artifact freefall-windows-XX (dist/: setup exe + portable zip + SHA256SUMS), report to the user for real-hardware retest of realtime voice and the pure-black island (see open_issues), then record the run/artifact in PROGRESS.md and state.json. If brain-tests still fails, download the brain-tests job log and inspect the remaining failures (the 17 in run 53273056033 were all the Session.local collision fixed in d467729).",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
