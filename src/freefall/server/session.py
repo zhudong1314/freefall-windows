@@ -263,6 +263,21 @@ def _fit(*lines: str) -> str:
     return next((line for line in lines if len(line) <= OVERLAY_CHARS), lines[-1][:OVERLAY_CHARS])
 
 
+RESUME_WORDS = frozenset(
+    {
+        "继续", "接着", "继续吧", "接着吧", "继续做", "接着做", "继续刚才的", "接着刚才的",
+        "继续刚才", "接着刚才", "继续做吧", "接着做吧", "continue", "go on", "keep going",
+        "resume", "carry on", "continue please",
+    }
+)
+
+
+def is_resume(text: str) -> bool:
+    """The user asks to carry on the task that was stopped or interrupted."""
+    t = " ".join(text.lower().split()).strip("。.!！?？，,、 ")
+    return t in RESUME_WORDS or t.startswith(("继续刚才", "接着刚才", "继续做", "接着做"))
+
+
 def _transcription_error(spec: str, exc: Exception) -> str:
     """Keep the reason visible in the app's 40-character overlay."""
     import httpx
@@ -586,6 +601,12 @@ class Session:
         self.connecting = None  # model server connections being opened (warm_connections)
         self.display = 0
         self.live = None
+        # Always-on local listening (Live without a cloud model): VAD over the
+        # live microphone stream with partial transcripts, no audio leaves.
+        self.local = None
+        # The task the user stopped or interrupted, so "继续/接着" can resume
+        # it instead of starting from scratch. Cleared by any other request.
+        self.resume_title: str | None = None
         # Live start attempts so far: a late stop of an older Live reports its
         # end only when no newer attempt came since (live_stop, public #1374).
         self.live_starts = 0
@@ -946,6 +967,11 @@ class Session:
                 raise ValueError("invalid PCM16")
             self.live.feed_audio(payload)
             return
+        if kind == 2 and self.local is not None:
+            if len(payload) % 2:
+                raise ValueError("invalid PCM16")
+            self.local.feed_audio(payload)
+            return
         if kind == 2:
             if len(payload) % 2:
                 self.drop_audio()
@@ -1144,7 +1170,7 @@ class Session:
                 return
             if await self.answers_drive(text, "voice"):
                 return  # a yes or no to the open Drive ask, not a new task
-            if self.live is not None or self._live_starting:
+            if self.live is not None or self._live_starting or self.local is not None:
                 # A recording that ended as Live came on: Live hears the user
                 # now, so it starts no planner task next to it. A stop word
                 # and a Drive answer above still count.
@@ -1710,7 +1736,9 @@ class Session:
             raise DryRunOnly()
         return self.brain(provider, decider, planning=True, model=model)
 
-    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, carry=None, typed=False):
+    async def start(
+        self, text, mode=None, provider=None, decider=None, key=None, user=False, carry=None, typed=False, resume=False
+    ):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not.
@@ -1727,6 +1755,10 @@ class Session:
         delegation and MCP clients are still refused (they watch or poll the
         task they asked for), and so are instant commands and routines (they
         run as themselves, now or never)."""
+        if not resume and user and key is None and self.resume_title and is_resume(text):
+            text, resume = self.resume_title, True
+        if not resume:
+            self.resume_title = None
         if (
             user
             and key is None
@@ -2772,6 +2804,11 @@ class Session:
         return self.owner or getattr(self.cfg, "drive_allowed", False) is True
 
     async def live_start(self, provider=None, speak=False):
+        if provider == "local":
+            await self.local_live_start()
+            return
+        if self.local is not None:
+            await self.live_stop()  # one realtime mode at a time
         if self.live is not None or self._live_starting or self.guard_tripped():
             return  # on, or connecting: that start reports its own live.state
         self.live_starts += 1  # before any await or refusal: this attempt reports for itself
@@ -2872,7 +2909,74 @@ class Session:
         if not self.turn_busy():
             await self.label("Listening")
 
+    async def local_live_start(self):
+        """Start always-on local listening: VAD + this computer's speech-to-text."""
+        if self.local is not None or self._live_starting or self.guard_tripped():
+            return
+        if self.live is not None:
+            await self.live_stop()  # one realtime mode at a time
+        from ..live.local import LocalListener
+
+        try:
+            stt = self.speech()
+        except Exception as exc:
+            why = getattr(exc, "short", None) or describe_error(exc)
+            await self.emit("live.state", on=False, provider="local", error=str(why))
+            return
+        listener = LocalListener(self, stt)
+        self.drop_audio()
+        self.audio_overflow = False
+        self.local = listener
+        listener.start()
+        await self.emit("live.state", on=True, provider="local", fps=1, audio_rate=24000)
+
+    async def local_utterance(self, text: str) -> None:
+        """The final transcript of a local-listening utterance: speaking
+        stops a running task first, then the words become the next request."""
+        text = clean_transcript(text)
+        if not text:
+            return
+        if cut_off_open(text):
+            await self.emit("error", code="audio", message=CUT_OFF_OPEN)
+            return
+        if is_stop(text):
+            await self.stop()
+            return
+        if await self.answers_drive(text, "voice"):
+            return
+        if self.live is not None or self._live_starting or self.guard_tripped():
+            return
+        busy = self.planning_busy() or self.stopping
+        if is_resume(text) and self.resume_title and not busy:
+            title, self.resume_title = self.resume_title, None
+            try:
+                await self.start(title, user=True, resume=True)
+            except MissingKey as exc:
+                self.last_error = str(exc)
+                await self.emit("error", code="missing_key", message=str(exc))
+            except Exception as exc:
+                await self.emit("error", code="audio", message=_fit(describe_error(exc), "Task did not start."))
+            return
+        if busy:
+            await self.stop(reason="User input interrupted the task")
+        try:
+            await self.start(text, user=True)
+        except MissingKey as exc:
+            self.last_error = str(exc)
+            await self.emit("error", code="missing_key", message=str(exc))
+        except Exception as exc:
+            await self.emit("error", code="audio", message=_fit(describe_error(exc), "Task did not start."))
+
     async def live_stop(self, notify=True, *, disconnected=False, reason: str | None = None):
+        if self.local is not None:
+            listener, self.local = self.local, None
+            with suppress(Exception):
+                await listener.close()
+            if notify and self.local is None and self.live is None:
+                why = reason or ("live session closed" if disconnected else "")
+                detail = {"error": why} if why else {}
+                await self.emit("live.state", on=False, provider="local", **detail)
+            return
         agent, self.live = self.live, None
         if agent is None:
             if self._live_starting:
@@ -3106,6 +3210,9 @@ class Session:
                 self.end_list_tasks(self.list[1])
             self.list = None
             if self.current:
+                task = self.tasks.get(self.current)
+                if task is not None and task.title.strip():
+                    self.resume_title = task.title
                 self.record_stop(self.current, reason)
                 self.tasks.done(self.current)
                 self.current = None

@@ -38,6 +38,22 @@ const ui = (() => {
     ["没有获取到首帧，请检查共享范围和目标窗口是否可见，再试一次。", "No frame captured. Check the selected scope and window visibility."],
     ["大脑在 15 秒内没有接收任务。请点击右上角状态，查看日志并重启大脑。", "No acknowledgement after 15 seconds. Open the status menu to check logs and restart."],
     ["模型 20 秒没有回应：本机大模型看一张截图可能要几十秒，请稍等；一直没反应就点右上角“就绪”看大脑日志。", "No reply after 20 seconds. Local models can take longer. Open the status menu to view logs."],
+    ["实时语音", "Live voice"], ["实时模式", "Realtime mode"], ["关闭", "Off"],
+    ["本地实时 · 无需 Key", "Local listening · no key"],
+    ["Gemini Live Duplex · 文字回复", "Gemini Live Duplex · text replies"],
+    ["语音回复（把模型的回答读出来）", "Speak the model's replies"],
+    ["像 Skydive 一样直接说话：常驻监听、实时字幕、随时插话打断并改口；说「继续」可以接着做被打断的任务。本地实时不需要 Key；Gemini Live / OpenAI Realtime 还能用语音回复。", "Talk naturally: it listens continuously, shows live captions and stops what it is doing when you speak again. Say continue to pick the interrupted task back up. Local needs no key; Gemini Live and OpenAI Realtime can also speak replies."],
+    ["在主面板或灵动岛点「实时语音」开启。选云端实时模式时，麦克风音频会发给该模型，本地语音转文字会暂停；选本地实时不需要 Key。", "Turn it on with the Live button in the panel or on the island. With a cloud Live model the microphone audio goes to that model, so local speech-to-text pauses; Local listening needs no key."],
+    ["实时聆听中", "Listening live"], ["实时中 · 本地", "Live · local"], ["实时中", "Live on"],
+    ["本地实时", "Local live"], ["关闭实时", "Stop live"],
+    ["实时语音已开启（本地监听，无需 Key）", "Live voice on (local listening, no key)"],
+    ["实时语音已开启 · ", "Live voice on · "], ["实时语音已关闭", "Live voice off"],
+    ["实时语音已开启，直接说话即可", "Live voice is on: just speak"],
+    ["先在 设置 → 语音 → 实时语音 里选择模式", "Choose a realtime mode in Settings → Voice → Realtime voice first"],
+    ["实时语音已经开启", "Live voice is already on"], ["实时语音已停止", "Live voice stopped"],
+    ["正在聆听…", "Listening…"], ["正在听…", "Listening to you…"], ["正在回答…", "Speaking…"],
+    ["已打断 · 继续聆听…", "Interrupted · listening…"],
+    ["允许", "Allow"], ["拒绝", "Deny"], ["请确认本次任务", "Approve this task"], ["请确认这一步", "Review this step"],
   ]);
   function message(s) {
     if (!s || language === "zh-CN") return s;

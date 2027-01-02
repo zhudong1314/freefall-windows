@@ -19,6 +19,7 @@ const icons = {
   chip:"M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3m4 4h3m-3 6h3M9 19v3m6-3v3M2 9h3m-3 6h3",
   palette:"M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.5-3.5c-1.5-2-.5-3.5 1.5-3.5h2c5 0 4-11-6-11ZM7 12h.1M10 8h.1m4 0h.1",
   shield:"M12 2l8 3v6q0 7-8 11-8-4-8-11V5ZM8 12l3 3 5-6",check:"M4 12l5 5L20 6",
+  wave:"M2 12h3l2-7 4 14 3-10 2 3h6",
 };
 function icon(node, name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -146,9 +147,15 @@ function renderVendor() {
 
 // One editor per distinct credential. A secondary service can explicitly
 // reuse the planner's credential, but never reveals its saved value.
+function liveEnv() {
+  const mode = $("realtime").value;
+  if (mode.startsWith("gemini")) return "GEMINI_API_KEY";
+  if (mode.startsWith("openai")) return "OPENAI_API_KEY";
+  return "";
+}
 function keySlots() {
   const envFor = spec => state.vendors.find(v => v.id === spec.split(":")[0])?.env;
-  return [["plannerKey", vendor().env], ["deciderKey", envFor($("decider").value)], ["speechKey", envFor($("stt").value)]];
+  return [["plannerKey", vendor().env], ["deciderKey", envFor($("decider").value)], ["speechKey", envFor($("stt").value)], ["liveKey", liveEnv()]];
 }
 function selectedKeys() {
   const enabled = new Set(keySlots().map(([, env]) => env).filter(Boolean));
@@ -344,7 +351,59 @@ async function talkStart() {
 function resetMic() {
   talking = false;
   $("mic").classList.remove("rec");
-  $("micText").textContent = tr("按住说话", "Hold to talk");
+  $("micText").textContent = liveOn ? tr("实时聆听中", "Listening live") : tr("按住说话", "Hold to talk");
+}
+
+let liveOn = false;
+
+function setLiveUi(on, provider) {
+  liveOn = !!on;
+  const btn = $("liveBtn");
+  if (!btn) return;
+  btn.classList.toggle("live-on", liveOn);
+  btn.setAttribute("aria-pressed", liveOn ? "true" : "false");
+  $("liveText").textContent = liveOn
+    ? (provider === "local" || !provider ? tr("实时中 · 本地", "Live · local") : tr("实时中", "Live on"))
+    : tr("实时语音", "Live voice");
+  $("mic").disabled = liveOn;
+  $("micText").textContent = liveOn ? tr("实时聆听中", "Listening live") : (talking ? tr("松开发送", "Release to send") : tr("按住说话", "Hold to talk"));
+  $("stop").disabled = !(busy || liveOn);
+}
+
+async function toggleLive() {
+  try {
+    const on = await invoke("realtime_toggle");
+    if (on) {
+      const spec = state?.settings?.realtime || "local";
+      setLiveUi(true, spec === "local" ? "local" : spec);
+    } else setLiveUi(false, null);
+  } catch (e) {
+    toast(ui.message(String(e)));
+  }
+}
+
+function onLive(ev) {
+  switch (ev.kind) {
+    case "state":
+      setLiveUi(ev.on, ev.provider);
+      if (ev.error) {
+        addItem("note", ui.message(ev.error));
+        toast(ui.message(ev.error), 6000);
+      } else if (ev.on) {
+        addItem("note", ev.provider === "local"
+          ? tr("实时语音已开启（本地监听，无需 Key）", "Live voice on (local listening, no key)")
+          : tr("实时语音已开启 · ", "Live voice on · ") + (ev.provider || ""));
+      } else addItem("note", tr("实时语音已关闭", "Live voice off"));
+      break;
+    case "transcript":
+      if (ev.role === "user") {
+        if (ev.final) addItem("user", "🎤 " + ev.text);
+      } else if (ev.final) addItem("say", ev.text);
+      break;
+    case "note":
+      addItem("note", ui.message(ev.text));
+      break;
+  }
 }
 
 async function talkStop() {
@@ -472,6 +531,8 @@ function fillSettings() {
   $("taskSeconds").value = s.task_seconds;
   $("approval").value = ["full", "scoped", "stepwise"].includes(s.approval) ? s.approval : "scoped";
   $("maxTurns").value = s.max_turns || 0;
+  $("realtime").value = [...$("realtime").options].some((o) => o.value === s.realtime) ? s.realtime : "local";
+  $("realtimeSpeak").checked = !!s.realtime_speak;
   $("overlay").checked = s.overlay;
   $("island").checked = s.island !== false;
   $("recordPanel").checked = !s.hide_from_capture;
@@ -578,6 +639,8 @@ async function saveSettings() {
     task_seconds: parseInt($("taskSeconds").value, 10) || 180,
     approval: $("approval").value,
     max_turns: Math.max(0, Math.min(100, parseInt($("maxTurns").value, 10) || 0)),
+    realtime: $("realtime").value,
+    realtime_speak: $("realtimeSpeak").checked,
     overlay: $("overlay").checked,
     island: $("island").checked,
     hide_from_capture: !$("recordPanel").checked,
@@ -665,7 +728,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("backTask").onclick = () => show("task");
   $("saveSettings").onclick = saveSettings;
   $("vendor").onchange = switchProvider;
-  $("decider").onchange = $("stt").onchange = renderKeys;
+  $("decider").onchange = $("stt").onchange = $("realtime").onchange = renderKeys;
+  $("liveBtn").onclick = toggleLive;
   $("detectLocmodel").onclick = detectLocmodel;
   $("locmodelSite").onclick = (e) => {
     e.preventDefault();
@@ -690,6 +754,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     $("logModal").classList.add("hidden");
   };
   await listen("agent", (e) => onAgent(e.payload));
+  await listen("live", (e) => onLive(e.payload));
   await listen("brain", (e) => {
     if (state) state.brain = e.payload;
     renderBrain(e.payload);
@@ -706,4 +771,6 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   await refresh();
   await loadApps();
+  const live = await invoke("realtime_status").catch(() => null);
+  if (live) setLiveUi(live.on, live.provider);
 });

@@ -58,6 +58,7 @@
         <textarea id="input" rows="2" placeholder="输入任务，或按住下方按钮说话…" data-placeholder="Describe a task or hold the mic to speak…"></textarea>
         <div class="actions">
           <button id="mic" class="mic" data-icon="mic"><span id="micText" data-en="Hold to talk">按住说话</span></button>
+          <button id="liveBtn" class="ghost live" data-icon="wave"><span id="liveText" data-en="Live voice">实时语音</span></button>
           <span class="grow"></span>
           <button id="stop" class="danger" disabled data-icon="stop"><span data-en="Stop">停止</span></button>
           <button id="send" class="primary" data-icon="send"><span data-en="Send">发送</span></button>
@@ -127,6 +128,23 @@
           </label>
           <div id="speechKey"></div>
           <label><span data-en="Spoken language (ISO code)">语音识别语言（ISO 代码）</span><input id="sttLanguage" placeholder="zh"></label>
+        </section>
+        <section class="card">
+          <h3 data-en="Realtime voice">实时语音</h3>
+          <p class="hint" data-en="Talk naturally: it listens continuously, shows live captions and stops what it is doing when you speak again. Say continue to pick the interrupted task back up. Local needs no key; Gemini Live and OpenAI Realtime can also speak replies.">像 Skydive 一样直接说话：常驻监听、实时字幕、随时插话打断并改口；说「继续」可以接着做被打断的任务。本地实时不需要 Key；Gemini Live / OpenAI Realtime 还能用语音回复。</p>
+          <label><span data-en="Realtime mode">实时模式</span>
+            <select id="realtime">
+              <option value="off" data-en="Off">关闭</option>
+              <option value="local" data-en="Local listening · no key">本地实时 · 无需 Key</option>
+              <option value="gemini-live:gemini-live-1">Gemini Live · gemini-live-1</option>
+              <option value="gemini-live:gemini-4-live">Gemini Live · gemini-4-live</option>
+              <option value="gemini-live-duplex:gemini-live-duplex-1" data-en="Gemini Live Duplex · text replies">Gemini Live Duplex · 文字回复</option>
+              <option value="openai-realtime:gpt-realtime-2.1">OpenAI Realtime · gpt-realtime-2.1</option>
+            </select>
+          </label>
+          <div id="liveKey"></div>
+          <label class="check"><input type="checkbox" id="realtimeSpeak"><span data-en="Speak the model's replies">语音回复（把模型的回答读出来）</span></label>
+          <p class="hint" id="liveHint" data-en="Turn it on with the Live button in the panel or on the island. With a cloud Live model the microphone audio goes to that model, so local speech-to-text pauses; Local listening needs no key.">在主面板或灵动岛点「实时语音」开启。选云端实时模式时，麦克风音频会发给该模型，本地语音转文字会暂停；选本地实时不需要 Key。</p>
         </section>
         <section class="card">
           <h3 data-en="Offline speech models">离线语音模型</h3>

@@ -57,6 +57,9 @@ pub struct ClientConfig {
     /// Black out password manager windows in every frame (on by default;
     /// `--show-password-managers` turns it off).
     pub hide_password_managers: bool,
+    /// Realtime voice: this client sends live audio and plays the model's
+    /// voice (capabilities `live` and `voice.out`).
+    pub live: bool,
 }
 
 /// What the client is about to do on screen, in global points (physical
@@ -76,6 +79,8 @@ pub enum Overlay {
 pub type Confirmer = Box<dyn FnMut(&ConfirmRequest) -> bool>;
 /// Receives what the overlay shows.
 pub type Observer = Box<dyn FnMut(Overlay)>;
+/// Receives the live model's voice: PCM16 24 kHz mono chunks.
+pub type VoiceHandler = Box<dyn FnMut(&[u8])>;
 
 impl ClientConfig {
     pub fn new(client_name: &str) -> Self {
@@ -89,6 +94,7 @@ impl ClientConfig {
             platform: platform_of(client_name).map(str::to_string),
             owner_token: None,
             hide_password_managers: true,
+            live: false,
         }
     }
 }
@@ -304,6 +310,7 @@ pub struct Client<T: Transport> {
     stopped: bool,
     confirmer: Option<Confirmer>,
     observer: Option<Observer>,
+    voice: Option<VoiceHandler>,
     audio_seq: u32,
     /// The OS user-input monitor (low-level hooks on Windows), polled between
     /// brain messages and before every command, so takeover and Esc twice
@@ -372,6 +379,7 @@ impl<T: Transport> Client<T> {
             stopped: false,
             confirmer: None,
             observer: None,
+            voice: None,
             audio_seq: 0,
             monitor: None,
             clicked: None,
@@ -450,6 +458,10 @@ impl<T: Transport> Client<T> {
         let mut capabilities = vec![CAPABILITIES[0].to_string()];
         if target_app.is_some() {
             capabilities.push(CAPABILITIES[1].to_string()); // element tables need a bound target
+        }
+        if self.cfg.live {
+            capabilities.push("live".into());
+            capabilities.push("voice.out".into());
         }
         // The brain uses the first display until the frame metadata arrives.
         let mut displays = self.b.capture.displays();
@@ -684,7 +696,14 @@ impl<T: Transport> Client<T> {
         let text = match incoming {
             // Only when nothing has arrived: a stop already sent comes first.
             None => return self.run_queue().map(|_| None),
-            Some(Incoming::Binary(_)) => return Ok(None), // agent voice: not in this skeleton
+            Some(Incoming::Binary(frame)) => {
+                if let Ok((MediaKind::VoiceOut, _, _, pcm)) = media::decode(&frame)
+                    && let Some(play) = self.voice.as_mut()
+                {
+                    play(pcm);
+                }
+                return Ok(None);
+            }
             Some(Incoming::Closed) => return Err(closed(self.t.close_reason())),
             Some(Incoming::Text(t)) => t,
         };
@@ -761,6 +780,7 @@ impl<T: Transport> Client<T> {
                     },
                 )?;
             }
+            BrainEvent::LiveState(_) | BrainEvent::LiveTranscript(_) | BrainEvent::LiveActivity(_) => {}
             BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
         }
         Ok(())
@@ -809,6 +829,40 @@ impl<T: Transport> Client<T> {
     /// Report pointer targets and v1 drawings, in global points.
     pub fn set_observer(&mut self, observer: Observer) {
         self.observer = Some(observer);
+    }
+
+    /// Receives the live model's voice (MediaKind::VoiceOut) as it streams in.
+    pub fn set_voice_handler(&mut self, voice: VoiceHandler) {
+        self.voice = Some(voice);
+    }
+
+    /// Turn on a realtime session: a provider spec, or "local" for always-on
+    /// local listening without a cloud model.
+    pub fn start_live(&mut self, provider: Option<&str>, speak: bool) -> Result<(), String> {
+        self.send(
+            ev::LIVE_START,
+            &LiveStart {
+                provider: provider.map(str::to_string),
+                speak: Some(speak),
+            },
+        )
+    }
+
+    /// End the realtime session (the brain answers with live.state on=false).
+    pub fn stop_live(&mut self) -> Result<(), String> {
+        self.send(ev::LIVE_STOP, &json!({}))
+    }
+
+    /// Stop what the realtime session is doing right now and keep listening.
+    pub fn interrupt(&mut self) -> Result<(), String> {
+        self.send(
+            ev::INPUT_NACK,
+            &InputNack {
+                scope: NackScope::UserInput,
+                cmd_ids: Vec::new(),
+                released: Vec::new(),
+            },
+        )
     }
 
     /// Push-to-talk audio: PCM16 little endian, 24 kHz mono.

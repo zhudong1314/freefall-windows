@@ -9,6 +9,7 @@
 
 pub mod agent;
 pub mod brain;
+pub mod live;
 pub mod locmodel;
 pub mod owner;
 pub mod platform;
@@ -32,6 +33,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use crate::agent::{Agent, OverlayShape, Request, TaskOptions, UiEvent};
+use crate::live::{LiveUi, Realtime};
 use crate::secrets::Secrets;
 use crate::settings::Settings;
 
@@ -67,6 +69,7 @@ pub struct AppState {
     secrets: Secrets,
     brain: Mutex<BrainSlot>,
     agent: Agent,
+    realtime: Realtime,
     recorder: Mutex<Option<voice::Recorder>>,
     current_task: AtomicU64,
     config_dir: PathBuf,
@@ -142,6 +145,7 @@ fn emit_brain(app: &AppHandle) {
 /// (Re)start the brain on a background thread with the current settings.
 fn restart_brain(app: &AppHandle) {
     let st = app.state::<AppState>();
+    st.realtime.stop();
     let generation = {
         let Ok(mut slot) = st.brain.lock() else { return };
         slot.generation += 1;
@@ -271,6 +275,9 @@ fn save_settings(app: AppHandle, st: tauri::State<'_, AppState>, payload: SavePa
     apply_appearance(&app, &s);
     apply_island(&app, &s);
     *st.settings.lock().map_err(|_| "settings lock")? = s;
+    if st.realtime.active() {
+        st.realtime.stop();
+    }
     register_shortcuts(&app);
     restart_brain(&app);
     capture_result?;
@@ -440,6 +447,9 @@ fn talk_start(st: tauri::State<'_, AppState>, mode: Option<String>, private: Opt
 }
 
 fn start_talking(st: &AppState, mode: Option<String>, private: Option<String>) -> Result<u64, String> {
+    if st.realtime.active() {
+        return Err("实时语音已开启，直接说话即可".into());
+    }
     let mut rec = st.recorder.lock().map_err(|_| "mic lock")?;
     if rec.is_some() {
         return Err("正在录音".into());
@@ -474,13 +484,69 @@ fn stop_talking(st: &AppState) {
 
 #[tauri::command]
 fn stop_task(st: tauri::State<'_, AppState>) {
+    // While realtime voice is on, Stop cancels what is happening now and
+    // keeps listening (Skydive's Stop); the session ends with Esc twice or
+    // the live button.
+    if st.realtime.active() {
+        st.realtime.interrupt();
+    }
     st.agent.stop();
     stop_talking(&st);
 }
 
 #[tauri::command]
 fn answer_confirm(st: tauri::State<'_, AppState>, confirm_id: String, choice: agent::Approval) {
-    st.agent.answer(confirm_id, choice);
+    st.agent.answer(confirm_id.clone(), choice);
+    st.realtime.answer(confirm_id, choice);
+}
+
+fn realtime_provider(settings: &Settings) -> Option<String> {
+    match settings.realtime.as_str() {
+        "off" | "" => None,
+        "local" => Some("local".into()),
+        other => Some(other.to_string()),
+    }
+}
+
+/// Turn realtime voice on (settings.realtime) or off.
+#[tauri::command]
+fn realtime_toggle(st: tauri::State<'_, AppState>) -> Result<bool, String> {
+    if st.realtime.active() {
+        st.realtime.stop();
+        return Ok(false);
+    }
+    let settings = st.settings.lock().map_err(|_| "settings lock")?.clone();
+    let Some(provider) = realtime_provider(&settings) else {
+        return Err("先在 设置 → 语音 → 实时语音 里选择模式".into());
+    };
+    let opts = task_options(&st, None, None)?;
+    let speak = settings.realtime_speak && provider != "local";
+    st.realtime.start(Some(provider), speak, opts)?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn realtime_stop(st: tauri::State<'_, AppState>) {
+    st.realtime.stop();
+}
+
+#[derive(Serialize)]
+struct RealtimeStatus {
+    on: bool,
+    provider: Option<String>,
+}
+
+#[tauri::command]
+fn realtime_status(st: tauri::State<'_, AppState>) -> RealtimeStatus {
+    RealtimeStatus {
+        on: st.realtime.active(),
+        provider: st.realtime.provider(),
+    }
+}
+
+fn on_live_event(app: &AppHandle, ev: LiveUi) {
+    let _ = app.emit_to("main", "live", ev.clone());
+    let _ = app.emit_to("island", "live", ev);
 }
 
 #[tauri::command]
@@ -632,7 +698,7 @@ fn create_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 /// is the largest expanded panel; outside the reported pill/panel rectangle
 /// it is click-through.
 const ISLAND_W: f64 = 440.0;
-const ISLAND_H: f64 = 236.0;
+const ISLAND_H: f64 = 320.0;
 
 /// The top-center status island: a transparent window that stays above other
 /// windows, starts without focus and is click-through outside its content.
@@ -988,6 +1054,9 @@ fn build_tray(app: &AppHandle, language: &str) -> tauri::Result<()> {
             "show" => toggle_panel(app),
             "stop" => {
                 let st = app.state::<AppState>();
+                if st.realtime.active() {
+                    st.realtime.interrupt();
+                }
                 st.agent.stop();
                 stop_talking(&st);
             }
@@ -1039,6 +1108,13 @@ pub fn run() {
                 Arc::new(move |ev| on_agent_event(&emit_handle, ev)),
                 Arc::new(platform::prepare),
             );
+            let live_emit = handle.clone();
+            let live_agent_emit = handle.clone();
+            let realtime = Realtime::spawn(
+                Arc::new(move |ev| on_agent_event(&live_agent_emit, ev)),
+                Arc::new(move |ev| on_live_event(&live_emit, ev)),
+                Arc::new(platform::prepare),
+            );
             app.manage(AppState {
                 settings: Mutex::new(settings.clone()),
                 secrets: Secrets::new(),
@@ -1053,6 +1129,7 @@ pub fn run() {
                     generation: 0,
                 }),
                 agent,
+                realtime,
                 recorder: Mutex::new(None),
                 current_task: AtomicU64::new(0),
                 config_dir,
@@ -1105,6 +1182,9 @@ pub fn run() {
             talk_start,
             talk_stop,
             stop_task,
+            realtime_toggle,
+            realtime_stop,
+            realtime_status,
             island_hit,
             island_reset,
             show_panel,

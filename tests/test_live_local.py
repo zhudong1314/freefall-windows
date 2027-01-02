@@ -1,0 +1,138 @@
+import asyncio
+import math
+import struct
+
+from freefall.live.local import RATE, LocalListener
+from freefall.server.session import Session, is_resume
+
+
+class FakeSession:
+    def __init__(self):
+        self.events = []
+        self.utterances = []
+
+    async def emit(self, kind, **data):
+        self.events.append((kind, data))
+
+    async def local_utterance(self, text):
+        self.utterances.append(text)
+
+
+class FakeSTT:
+    async def transcribe(self, pcm, rate):
+        return f"打开记事本 {len(pcm) / 2 / rate:.1f}"
+
+
+def tone(seconds: float, amp: int = 12000) -> bytes:
+    n = int(seconds * RATE)
+    return b"".join(struct.pack("<h", int(amp * math.sin(2 * math.pi * 440 * i / RATE))) for i in range(n))
+
+
+def run_listener(speech_chunks: int = 12, silence_chunks: int = 24, closing: bool = True):
+    async def run():
+        session, stt = FakeSession(), FakeSTT()
+        listener = LocalListener(session, stt, partial_every_s=0.3)
+        listener.start()
+        for _ in range(speech_chunks):
+            listener.feed_audio(tone(0.1))
+            await asyncio.sleep(0.01)
+        for _ in range(silence_chunks):
+            listener.feed_audio(b"\x00\x00" * (RATE // 10))
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.5)
+        if closing:
+            await listener.close()
+        return session, listener
+
+    return asyncio.run(run())
+
+
+def test_local_listening_streams_partials_and_hands_over_the_final():
+    session, _ = run_listener()
+    events = session.events
+    assert any(k == "live.activity" and d["who"] == "user" and d["active"] for k, d in events)
+    assert any(
+        k == "live.transcript" and d["role"] == "user" and d["final"] is False for k, d in events
+    ), events
+    assert any(
+        k == "live.transcript" and d["role"] == "user" and d["final"] is True for k, d in events
+    ), events
+    assert any(k == "live.activity" and d["who"] == "user" and d["active"] is False for k, d in events)
+    assert len(session.utterances) == 1 and session.utterances[0].startswith("打开记事本")
+
+
+def test_closing_while_speaking_stops_the_activity():
+    async def run():
+        session = FakeSession()
+        listener = LocalListener(session, FakeSTT(), partial_every_s=5.0)
+        listener.start()
+        for _ in range(8):
+            listener.feed_audio(tone(0.1))
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.1)
+        await listener.close()
+        return session
+
+    session = asyncio.run(run())
+    assert session.events[-1] == ("live.activity", {"who": "user", "active": False})
+    assert session.utterances == []
+
+
+def test_resume_words_are_recognised():
+    for word in ["继续", "继续。", "接着", "继续刚才的", "Continue", "go on", "resume", "继续刚才的任务"]:
+        assert is_resume(word), word
+    for word in ["停止", "打开记事本", "继续写一首诗", "continue to the next page"]:
+        assert not is_resume(word), word
+
+
+class FakeBrain:
+    def __init__(self, busy=False, resume_title=None):
+        self.live = None
+        self.local = None
+        self._live_starting = False
+        self.stopping = False
+        self.resume_title = resume_title
+        self.busy = busy
+        self.started = []
+        self.stopped = []
+        self.errors = []
+
+    def guard_tripped(self):
+        return False
+
+    def planning_busy(self):
+        return self.busy
+
+    async def answers_drive(self, text, how):
+        return False
+
+    async def stop(self, reason=""):
+        self.stopped.append(reason)
+
+    async def start(self, text, **kw):
+        self.started.append((text, kw))
+
+    async def emit(self, kind, **data):
+        self.errors.append((kind, data))
+
+
+def test_speaking_interrupts_the_running_task_and_the_words_become_the_next_one():
+    brain = FakeBrain(busy=True)
+    asyncio.run(Session.local_utterance(brain, "打开浏览器"))
+    assert len(brain.stopped) == 1
+    assert brain.started == [("打开浏览器", {"user": True})]
+
+
+def test_continue_resumes_the_task_that_was_stopped():
+    brain = FakeBrain(resume_title="打开记事本写周报")
+    asyncio.run(Session.local_utterance(brain, "继续"))
+    assert brain.stopped == []
+    assert brain.started == [("打开记事本写周报", {"user": True, "resume": True})]
+    assert brain.resume_title is None
+
+
+def test_stop_word_stops_without_starting_a_new_task():
+    brain = FakeBrain(busy=True)
+    asyncio.run(Session.local_utterance(brain, "停止"))
+    assert len(brain.stopped) == 1
+    assert brain.started == []

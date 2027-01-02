@@ -45,6 +45,25 @@ pub const VENDORS: &[Vendor] = &[
     Vendor { id: "fake", brain: "fake", env: "", default_model: "demo", base_url: None },
 ];
 
+/// Realtime voice choices: `off`, `local` (always-on listening with this
+/// computer's speech-to-text, no key), or a Live model (needs its key).
+pub const REALTIME_MODES: &[(&str, &str)] = &[
+    ("off", ""),
+    ("local", ""),
+    ("gemini-live:gemini-live-1", "GEMINI_API_KEY"),
+    ("gemini-live:gemini-4-live", "GEMINI_API_KEY"),
+    ("gemini-live-duplex:gemini-live-duplex-1", "GEMINI_API_KEY"),
+    ("openai-realtime:gpt-realtime-2.1", "OPENAI_API_KEY"),
+];
+
+/// The credential a realtime mode needs, or "" when it needs none.
+pub fn realtime_env(spec: &str) -> &'static str {
+    REALTIME_MODES
+        .iter()
+        .find(|(id, _)| *id == spec)
+        .map_or("", |(_, env)| env)
+}
+
 /// Credential names allowed for the planner, decision model and speech.
 pub const KEY_ENVS: &[&str] = &[
     "OPENROUTER_API_KEY",
@@ -93,6 +112,11 @@ pub struct Settings {
     pub approval: String,
     /// Most turns one task may take; 0 keeps the mode default.
     pub max_turns: u32,
+    /// Realtime voice: `off`, `local` (always-on local listening, no key) or
+    /// a Live model spec from [`REALTIME_MODES`].
+    pub realtime: String,
+    /// Play the Live model's spoken replies (off: transcripts only).
+    pub realtime_speak: bool,
     /// Show the companion and drawings on screen.
     pub overlay: bool,
     /// Show the top-center status island (a small pill with the current
@@ -129,6 +153,8 @@ impl Default for Settings {
             task_seconds: 180,
             approval: "scoped".into(),
             max_turns: 0,
+            realtime: "local".into(),
+            realtime_speak: false,
             overlay: true,
             island: true,
             hide_from_capture: true,
@@ -195,6 +221,9 @@ impl Settings {
             self.approval = d.approval;
         }
         self.max_turns = self.max_turns.min(100);
+        if !REALTIME_MODES.iter().any(|(id, _)| *id == self.realtime) {
+            self.realtime = d.realtime;
+        }
         if !matches!(self.coords.as_str(), "auto" | "pixels" | "norm1000") {
             self.coords = "auto".into();
         }
@@ -462,5 +491,27 @@ mod tests {
         };
         let t = brain_toml(&scoped, Path::new("C:\\ff"), &|_| false, None);
         assert!(!t.contains("max_turns"), "{t}");
+    }
+
+    #[test]
+    fn realtime_mode_defaults_to_local_and_keeps_known_specs() {
+        let d = Settings::default();
+        assert_eq!(d.realtime, "local");
+        assert!(!d.realtime_speak);
+        for (mode, _) in REALTIME_MODES {
+            let s = Settings {
+                realtime: mode.to_string(),
+                ..Settings::default()
+            };
+            assert_eq!(s.normalized().realtime, *mode);
+        }
+        let odd = Settings {
+            realtime: "nope".into(),
+            ..Settings::default()
+        };
+        assert_eq!(odd.normalized().realtime, "local");
+        assert_eq!(realtime_env("local"), "");
+        assert_eq!(realtime_env("gemini-live:gemini-live-1"), "GEMINI_API_KEY");
+        assert_eq!(realtime_env("openai-realtime:gpt-realtime-2.1"), "OPENAI_API_KEY");
     }
 }

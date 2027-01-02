@@ -1,7 +1,8 @@
 //! Push to talk: the default microphone, down-mixed to mono and resampled to
 //! the 24 kHz PCM16 the brain takes, in chunks of about 100 ms.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -13,6 +14,7 @@ pub const RATE: u32 = 24_000;
 /// across chunks so there are no seams.
 pub struct Resampler {
     from: u32,
+    to: u32,
     /// Position of the next output sample, in input samples, relative to
     /// the first sample of `pending`.
     pos: f64,
@@ -21,8 +23,13 @@ pub struct Resampler {
 
 impl Resampler {
     pub fn new(from: u32) -> Self {
+        Self::with_target(from, RATE)
+    }
+
+    pub fn with_target(from: u32, to: u32) -> Self {
         Resampler {
             from: from.max(1),
+            to: to.max(1),
             pos: 0.0,
             pending: Vec::new(),
         }
@@ -30,7 +37,7 @@ impl Resampler {
 
     pub fn push(&mut self, mono: &[f32]) -> Vec<i16> {
         self.pending.extend_from_slice(mono);
-        let step = self.from as f64 / RATE as f64;
+        let step = self.from as f64 / self.to as f64;
         let mut out = Vec::new();
         while self.pos + 1.0 < self.pending.len() as f64 {
             let i = self.pos.floor() as usize;
@@ -120,6 +127,183 @@ impl Drop for Recorder {
     fn drop(&mut self) {
         self.finish();
     }
+}
+
+/// Plays the live model's voice: PCM16 24 kHz mono chunks pushed as they
+/// stream in, resampled to the default output device. `flush` drops whatever
+/// is queued, which is what a barge-in (the user talking over the reply) needs.
+pub struct Player {
+    stop: Arc<AtomicBool>,
+    buf: Arc<Mutex<VecDeque<f32>>>,
+    rs: Arc<Mutex<Resampler>>,
+    level: Arc<AtomicU32>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Player {
+    pub fn start() -> Result<Player, String> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let buf = Arc::new(Mutex::new(VecDeque::<f32>::new()));
+        let rs = Arc::new(Mutex::new(Resampler::with_target(RATE, RATE)));
+        let level = Arc::new(AtomicU32::new(0));
+        let (ready_tx, ready_rx) = channel::<Result<(), String>>();
+        let (flag, b, r, lv) = (stop.clone(), buf.clone(), rs.clone(), level.clone());
+        let thread = std::thread::Builder::new()
+            .name("freefall-voice-out".into())
+            .spawn(move || {
+                let stream = match open_output(b, r, lv) {
+                    Ok(s) => {
+                        let _ = ready_tx.send(Ok(()));
+                        s
+                    }
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(e));
+                        return;
+                    }
+                };
+                while !flag.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                drop(stream);
+            })
+            .map_err(|e| e.to_string())?;
+        match ready_rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => Ok(Player {
+                stop,
+                buf,
+                rs,
+                level,
+                thread: Some(thread),
+            }),
+            Ok(Err(e)) => Err(e),
+            Err(_) => {
+                stop.store(true, Ordering::Relaxed);
+                Err("扬声器没有响应".into())
+            }
+        }
+    }
+
+    /// Queue one PCM16 24 kHz mono chunk from the brain.
+    pub fn push(&self, pcm: &[u8]) {
+        let mono: Vec<f32> = pcm
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0)
+            .collect();
+        if mono.is_empty() {
+            return;
+        }
+        let Ok(mut rs) = self.rs.lock() else { return };
+        let out = rs.push(&mono);
+        drop(rs);
+        if let Ok(mut buf) = self.buf.lock() {
+            buf.extend(out.into_iter().map(|s| s as f32 / 32768.0));
+            const MAX: usize = 24_000 * 20;
+            while buf.len() > MAX {
+                buf.pop_front();
+            }
+        }
+    }
+
+    /// Drop what is queued: the user interrupted the reply.
+    pub fn flush(&self) {
+        if let Ok(mut buf) = self.buf.lock() {
+            buf.clear();
+        }
+        self.level.store(0f32.to_bits(), Ordering::Relaxed);
+    }
+
+    /// Loudness of the voice playing now, 0..1 (for the island waveform).
+    pub fn level(&self) -> f32 {
+        f32::from_bits(self.level.load(Ordering::Relaxed))
+    }
+
+    pub fn stop(mut self) {
+        self.finish();
+    }
+
+    fn finish(&mut self) {
+        self.flush();
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        self.finish();
+    }
+}
+
+fn open_output(
+    buf: Arc<Mutex<VecDeque<f32>>>,
+    rs: Arc<Mutex<Resampler>>,
+    level: Arc<AtomicU32>,
+) -> Result<cpal::Stream, String> {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    let host = cpal::default_host();
+    let device = host.default_output_device().ok_or("没有找到扬声器")?;
+    let config = device.default_output_config().map_err(|e| format!("扬声器: {e}"))?;
+    let channels = config.channels() as usize;
+    let rate = config.sample_rate().0;
+    if let Ok(mut r) = rs.lock() {
+        *r = Resampler::with_target(RATE, rate);
+    }
+    let format = config.sample_format();
+    let stream_config: cpal::StreamConfig = config.into();
+    let feed = move |out: &mut [f32]| {
+        let mut queue = buf.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sum = 0f32;
+        for frame in out.chunks_mut(channels.max(1)) {
+            let s = queue.pop_front().unwrap_or(0.0);
+            sum += s * s;
+            for v in frame.iter_mut() {
+                *v = s;
+            }
+        }
+        let rms = (sum / out.len().max(1) as f32).sqrt();
+        let prev = f32::from_bits(level.load(Ordering::Relaxed));
+        let next = if rms > 0.001 { rms.min(1.0) } else { prev * 0.6 };
+        level.store(next.to_bits(), Ordering::Relaxed);
+    };
+    let err = |e: cpal::StreamError| eprintln!("speaker: {e}");
+    let stream = match format {
+        cpal::SampleFormat::F32 => device.build_output_stream(
+            &stream_config,
+            move |d: &mut [f32], _: &_| feed(d),
+            err,
+            None,
+        ),
+        cpal::SampleFormat::I16 => device.build_output_stream(
+            &stream_config,
+            move |d: &mut [i16], _: &_| {
+                let mut tmp = vec![0f32; d.len()];
+                feed(&mut tmp);
+                for (o, s) in d.iter_mut().zip(tmp) {
+                    *o = (s.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16;
+                }
+            },
+            err,
+            None,
+        ),
+        cpal::SampleFormat::U16 => device.build_output_stream(
+            &stream_config,
+            move |d: &mut [u16], _: &_| {
+                let mut tmp = vec![0f32; d.len()];
+                feed(&mut tmp);
+                for (o, s) in d.iter_mut().zip(tmp) {
+                    *o = ((s.clamp(-1.0, 1.0) * 0.5 + 0.5) * u16::MAX as f32).round() as u16;
+                }
+            },
+            err,
+            None,
+        ),
+        other => return Err(format!("扬声器格式 {other:?} 暂不支持")),
+    }
+    .map_err(|e| format!("打开扬声器失败: {e}"))?;
+    stream.play().map_err(|e| format!("打开扬声器失败: {e}"))?;
+    Ok(stream)
 }
 
 fn open(out: Sender<Vec<u8>>) -> Result<cpal::Stream, String> {

@@ -458,10 +458,10 @@ fn run_task(
 }
 
 /// Answers from the UI, read on the worker thread while the session asks.
-struct ConfirmInbox(Arc<Mutex<Receiver<(String, Approval)>>>);
+pub(crate) struct ConfirmInbox(pub(crate) Arc<Mutex<Receiver<(String, Approval)>>>);
 
 impl ConfirmInbox {
-    fn ask(
+    pub(crate) fn ask(
         &self, emit: &Emit, id: u64, task: bool, summary: String, countdown_s: f64,
         mut cancelled: impl FnMut() -> bool,
     ) -> Approval {
