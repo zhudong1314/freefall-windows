@@ -227,20 +227,30 @@
    "run_id": 53238865863,
    "scope": "tests-only",
    "commit": "02fa6a3",
-   "conclusion": "pending",
-   "detail": "validation of the approval/max_turns/brain.log batch",
+   "conclusion": "cancelled",
+   "detail": "cancelled by the newer run 53239236129 (same ref concurrency group); validated together by that run",
    "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53238865863"
   },
   {
    "kind": "code",
    "area": "status-island",
-   "commit": "pending",
+   "commit": "2491d0a",
    "note": "Windows Settings: island toggle (default on); new top-center status island window (island.html/css/js; transparent, always-on-top, never focused, waveform while recording, Stop button, driven by UiEvent); voice errors mapped by cause; hints for local model ConnectError (127.0.0.1) and HTTP 429"
   },
   {
    "kind": "doc",
    "path": "AGENTS.md",
    "note": "cross-window protocol: read AGENTS.md, PROGRESS.md, state.json and the latest docs/handoff before work; write back real-device feedback, CI runs and decisions before ending"
+  },
+  {
+   "kind": "ci_run",
+   "workflow": "Windows Build",
+   "run_id": 53239236129,
+   "scope": "tests-only",
+   "commit": "2491d0a",
+   "conclusion": "pending",
+   "detail": "validates 02fa6a3 + 2491d0a: approval/max_turns/brain.log + status island + voice error mapping",
+   "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53239236129"
   }
  ],
  "open_issues": [
@@ -258,7 +268,7 @@
   "W3-L (new, real-device): approval granularity. Drive/Background always show a task-level confirm with Allow task (confirmations off) / Stepwise (confirmations on) / Deny; user wants a persistent permission setting (ask each task / auto-run with only always-ask actions confirmed / stepwise)."
  ],
  "next_stage": "W3",
- "next_step": "Batch 02fa6a3 pushed (CI run 53238865863, scope=tests-only) with approval mode (ask/auto/stepwise), max_turns in Settings and persisted brain.log; island + voice error mapping committed next (pending CI). Wait for CI green, then trigger scope=all to build a new prerelease for real-device retest (voice transcription, island, max turns, approval). If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
+ "next_step": "Commits 02fa6a3 and 2491d0a pushed to w1-merge-base; CI run 53239236129 (scope=tests-only) validates both (approval mode ask/auto/stepwise, max_turns in Settings, persisted brain.log, top status island, voice error mapping, local-model hints). When green: trigger scope=all to build a new prerelease and ask the user to retest voice, island, max turns and approval. If voice still fails, read <data>/brain/brain.log. Then W3-G/E/F/D stage 2 and UI/architecture cleanup.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
