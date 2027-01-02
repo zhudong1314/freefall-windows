@@ -139,6 +139,7 @@ def _key_vendor(spec: str) -> str | None:
         "codex",
         "parakeet",
         "canary",
+        "sensevoice",
         "whisper",
     }:
         return None

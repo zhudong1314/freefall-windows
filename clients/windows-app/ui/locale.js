@@ -24,6 +24,8 @@ const ui = (() => {
     ["已停止", "Stopped"], ["完成", "Done"], ["任务被大脑停止", "Task stopped by the engine"],
     ["已授权本次任务，结束后自动失效", "Approved for this task only"],
     ["本次任务逐步确认", "Step-by-step approval enabled"],
+    ["完全访问：本次任务不再确认，双按 Esc 随时停止", "Full access: no more prompts this task. Press Esc twice to stop."],
+    ["部分访问：敏感操作才会确认", "Scoped access: only sensitive actions ask."],
     ["本次任务未授权或已超时，未执行操作", "Approval declined or timed out. No actions taken."],
     ["已打开 Windows 记事本", "Opened Windows Notepad"],
     ["已打开并核对 Windows 记事本（notepad.exe）", "Opened and verified Windows Notepad (notepad.exe)"],

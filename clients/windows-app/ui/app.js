@@ -470,7 +470,7 @@ function fillSettings() {
   $("talkShortcut").value = s.talk_shortcut;
   $("panelShortcut").value = s.panel_shortcut;
   $("taskSeconds").value = s.task_seconds;
-  $("approval").value = ["ask", "auto", "stepwise"].includes(s.approval) ? s.approval : "ask";
+  $("approval").value = ["full", "scoped", "stepwise"].includes(s.approval) ? s.approval : "scoped";
   $("maxTurns").value = s.max_turns || 0;
   $("overlay").checked = s.overlay;
   $("island").checked = s.island !== false;

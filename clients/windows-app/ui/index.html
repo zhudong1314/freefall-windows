@@ -171,12 +171,12 @@
           <label><span data-en="Task time limit (seconds)">单个任务最长运行时间（秒）</span><input id="taskSeconds" type="number" min="10" max="1800"></label>
           <label><span data-en="Task approval">任务授权方式</span>
             <select id="approval">
-              <option value="ask" data-en="Ask before every task">每次任务开始前询问</option>
-              <option value="auto" data-en="Run automatically (only high-risk actions ask)">自动执行（仅高风险操作确认）</option>
-              <option value="stepwise" data-en="Confirm every protected step">逐步确认（每一步都询问）</option>
+              <option value="scoped" data-en="Scoped access (confirm sensitive actions only)">部分访问（仅敏感操作确认）</option>
+              <option value="full" data-en="Full access (no prompts; Esc twice stops)">完全访问（不再询问，双按 Esc 停止）</option>
+              <option value="stepwise" data-en="Step by step (confirm every protected step)">逐步确认（每一步都确认）</option>
             </select>
           </label>
-          <p class="hint" data-en="Auto-run still asks before sending, deleting, paying, closing or quitting. Press Esc twice to stop at any time.">自动执行时，发送、删除、付款、关闭或退出程序等操作仍会确认。双按 Esc 可随时停止。</p>
+          <p class="hint" data-en="Scoped runs normal clicks and typing and asks before sending, deleting, paying, closing or quitting. Full access answers every confirmation without asking. Press Esc twice to stop at any time.">部分访问：普通点击和输入自动执行，发送、删除、付款、关闭或退出程序等敏感操作才确认。完全访问：所有确认都不再询问，请谨慎使用。双按 Esc 可随时停止。</p>
           <label><span data-en="Max turns per task (0 = default: Background 6, Drive 10)">最大执行轮次（0 = 默认：后台 6 / 接管 10）</span><input id="maxTurns" type="number" min="0" max="100" step="1"></label>
         </section>
         <section class="card">

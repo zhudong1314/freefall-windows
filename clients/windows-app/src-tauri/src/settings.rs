@@ -87,9 +87,9 @@ pub struct Settings {
     pub panel_shortcut: String,
     /// The longest a task may run, in seconds.
     pub task_seconds: u64,
-    /// How Drive and Background tasks are approved: `ask` (a prompt before
-    /// every task), `auto` (run without asking; only actions the gate always
-    /// asks about still ask) or `stepwise` (ask before every protected step).
+    /// How tasks are approved: `full` (run everything without asking; only
+    /// Esc twice stops), `scoped` (normal actions run, sensitive ones ask) or
+    /// `stepwise` (ask before every protected step).
     pub approval: String,
     /// Most turns one task may take; 0 keeps the mode default.
     pub max_turns: u32,
@@ -127,7 +127,7 @@ impl Default for Settings {
             talk_shortcut: "Ctrl+Alt+Space".into(),
             panel_shortcut: "Ctrl+Alt+F".into(),
             task_seconds: 180,
-            approval: "ask".into(),
+            approval: "scoped".into(),
             max_turns: 0,
             overlay: true,
             island: true,
@@ -191,7 +191,7 @@ impl Settings {
             self.mode = "dry-run".into();
         }
         self.task_seconds = self.task_seconds.clamp(10, 1800);
-        if !matches!(self.approval.as_str(), "ask" | "auto" | "stepwise") {
+        if !matches!(self.approval.as_str(), "full" | "scoped" | "stepwise") {
             self.approval = d.approval;
         }
         self.max_turns = self.max_turns.min(100);
@@ -429,14 +429,26 @@ mod tests {
     #[test]
     fn approval_and_turn_limit_round_trip() {
         let d = Settings::default();
-        assert_eq!((d.approval.as_str(), d.max_turns), ("ask", 0));
+        assert_eq!((d.approval.as_str(), d.max_turns), ("scoped", 0));
         let odd = Settings {
             approval: "yolo".into(),
             max_turns: 500,
             ..Settings::default()
         }
         .normalized();
-        assert_eq!((odd.approval.as_str(), odd.max_turns), ("ask", 100));
+        assert_eq!((odd.approval.as_str(), odd.max_turns), ("scoped", 100));
+        for mode in ["full", "scoped", "stepwise"] {
+            let s = Settings {
+                approval: mode.into(),
+                ..Settings::default()
+            };
+            assert_eq!(s.normalized().approval, mode);
+        }
+        let legacy = Settings {
+            approval: "ask".into(),
+            ..Settings::default()
+        };
+        assert_eq!(legacy.normalized().approval, "scoped", "old ask mode becomes scoped");
         let s = Settings {
             approval: "stepwise".into(),
             max_turns: 25,
@@ -444,11 +456,11 @@ mod tests {
         };
         let t = brain_toml(&s, Path::new("C:\\ff"), &|_| false, None);
         assert!(t.contains("max_turns = 25\n"), "{t}");
-        let auto = Settings {
-            approval: "auto".into(),
+        let scoped = Settings {
+            approval: "scoped".into(),
             ..Settings::default()
         };
-        let t = brain_toml(&auto, Path::new("C:\\ff"), &|_| false, None);
+        let t = brain_toml(&scoped, Path::new("C:\\ff"), &|_| false, None);
         assert!(!t.contains("max_turns"), "{t}");
     }
 }

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "The panel and the overlay: events only; app commands are allowed by default.",
   "windows": ["main", "overlay", "confirm", "island"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

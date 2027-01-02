@@ -179,6 +179,16 @@ mod imp {
         unsafe { IsWindow(Some(h)).as_bool() && SetForegroundWindow(h).as_bool() }
     }
 
+    /// Current mouse position in physical screen pixels.
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut p = POINT { x: 0, y: 0 };
+        // SAFETY: plain query of the cursor position.
+        unsafe { GetCursorPos(&mut p).ok()? };
+        Some((p.x, p.y))
+    }
+
     /// Hide a window shown with `show_no_activate` (Tauri's own state does
     /// not know it is visible, so its hide would do nothing).
     pub fn hide_window(hwnd: isize) {
@@ -231,11 +241,15 @@ mod imp {
     pub fn restore_foreground() -> bool {
         false
     }
+
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        None
+    }
 }
 
 #[cfg(windows)]
 pub use imp::{hide_window, show_no_activate};
-pub use imp::{exclude_from_capture, prepare, restore_foreground, running_apps, track_foreground};
+pub use imp::{cursor_pos, exclude_from_capture, prepare, restore_foreground, running_apps, track_foreground};
 
 #[cfg(test)]
 mod tests {

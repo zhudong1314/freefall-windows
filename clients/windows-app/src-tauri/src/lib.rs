@@ -77,6 +77,9 @@ pub struct AppState {
     choice: Mutex<(Option<String>, Option<String>)>,
     /// A speech model download in progress (the brain's Python).
     speech_child: Mutex<Option<std::process::Child>>,
+    /// The island's interactive rectangle in its own CSS pixels (x, y, w, h),
+    /// reported by island.js; the rest of the window stays click-through.
+    island_hit: Mutex<[f64; 4]>,
 }
 
 #[derive(Serialize)]
@@ -625,12 +628,14 @@ fn create_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
-/// Logical size of the status island window (see ui/island.css).
-const ISLAND_W: f64 = 460.0;
-const ISLAND_H: f64 = 84.0;
+/// Logical size of the status island window (see ui/island.css). The window
+/// is the largest expanded panel; outside the reported pill/panel rectangle
+/// it is click-through.
+const ISLAND_W: f64 = 440.0;
+const ISLAND_H: f64 = 236.0;
 
-/// The top-center status pill: a transparent window that stays above other
-/// windows and never takes the keyboard focus.
+/// The top-center status island: a transparent window that stays above other
+/// windows, starts without focus and is click-through outside its content.
 fn create_island(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
         .title("Freefall island")
@@ -639,13 +644,85 @@ fn create_island(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(false)
-        .focusable(false)
         .resizable(false)
         .shadow(false)
         .inner_size(ISLAND_W, ISLAND_H)
         .visible(false)
         .build()?;
+    #[cfg(windows)]
+    let _ = w.set_ignore_cursor_events(true);
     Ok(w)
+}
+
+/// Whether the real cursor is inside `rect` (CSS pixels in the island window).
+fn island_cursor_inside(w: &WebviewWindow, rect: [f64; 4]) -> bool {
+    if rect[2] <= 0.0 || rect[3] <= 0.0 {
+        return false;
+    }
+    let (Some(pos), Some((cx, cy))) = (w.outer_position().ok(), platform::cursor_pos()) else {
+        return false;
+    };
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let left = pos.x as f64 + rect[0] * scale;
+    let top = pos.y as f64 + rect[1] * scale;
+    let right = left + rect[2] * scale;
+    let bottom = top + rect[3] * scale;
+    let (cx, cy) = (cx as f64, cy as f64);
+    cx >= left && cx <= right && cy >= top && cy <= bottom
+}
+
+/// Toggle the island's click-through state from the real cursor position:
+/// inside the reported interactive rectangle the page gets the mouse (hover,
+/// click, typing); everywhere else clicks pass through to the app below.
+fn track_island(app: &AppHandle) {
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("freefall-island-hit".into()).spawn(move || {
+        let mut ignoring = true;
+        loop {
+            std::thread::sleep(Duration::from_millis(60));
+            let Some(w) = app.get_webview_window("island") else { continue };
+            let st = app.state::<AppState>();
+            let visible = st.settings.lock().map(|s| s.island).unwrap_or(false);
+            let inside = visible && {
+                let rect = st.island_hit.lock().map(|r| *r).unwrap_or([0.0; 4]);
+                island_cursor_inside(&w, rect)
+            };
+            if inside && ignoring {
+                if w.set_ignore_cursor_events(false).is_ok() {
+                    ignoring = false;
+                }
+            } else if !inside && !ignoring && w.set_ignore_cursor_events(true).is_ok() {
+                ignoring = true;
+            }
+        }
+    });
+}
+
+/// island.js reports the interactive rectangle (CSS px inside the island
+/// window) so the rest of the transparent window stays click-through.
+#[tauri::command]
+fn island_hit(st: tauri::State<'_, AppState>, x: f64, y: f64, w: f64, h: f64) {
+    if let Ok(mut r) = st.island_hit.lock() {
+        *r = [x, y, w, h];
+    }
+}
+
+/// Put the island back at the top center of the primary display.
+#[tauri::command]
+fn island_reset(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("island") {
+        place_island(&w);
+    }
+}
+
+/// Show the main panel and give it the focus (from the island).
+#[tauri::command]
+fn show_panel(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
 }
 
 /// Top center of the primary display, just below the screen edge.
@@ -984,6 +1061,7 @@ pub fn run() {
                 shortcuts: Mutex::new((None, None)),
                 choice: Mutex::new((None, None)),
                 speech_child: Mutex::new(None),
+                island_hit: Mutex::new([0.0; 4]),
             });
             build_tray(&handle, &settings.language)?;
             native_theme(&handle, &settings.theme);
@@ -994,6 +1072,7 @@ pub fn run() {
                 eprintln!("{e}");
             }
             apply_island(&handle, &settings);
+            track_island(&handle);
             register_shortcuts(&handle);
             platform::track_foreground();
             restart_brain(&handle);
@@ -1026,6 +1105,9 @@ pub fn run() {
             talk_start,
             talk_stop,
             stop_task,
+            island_hit,
+            island_reset,
+            show_panel,
             answer_confirm,
             set_choice,
             hide_panel,

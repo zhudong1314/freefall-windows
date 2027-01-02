@@ -89,7 +89,7 @@ pub struct TaskOptions {
     pub private: Option<String>,
     /// The user accepted Drive mode in Settings.
     pub drive_consent: bool,
-    /// Settings approval mode: `ask`, `auto` or `stepwise`.
+    /// Settings approval mode: `full`, `scoped` or `stepwise`.
     pub approval: String,
     pub seconds: u64,
 }
@@ -305,31 +305,24 @@ fn run_task(
         return Ok("已停止".into());
     }
     let inbox = ConfirmInbox(confirms.clone());
+    let full_access = opts.approval == "full";
+    let stepwise = opts.approval == "stepwise";
     if matches!(opts.mode, Mode::Drive | Mode::Background) {
-        let stepwise = match opts.approval.as_str() {
-            "auto" => false,
-            "stepwise" => true,
-            _ => {
-                let mode = if opts.mode == Mode::Drive { "接管" } else { "后台" };
-                let instruction = text.as_deref().unwrap_or("刚刚录制的语音指令");
-                let summary = format!("{mode} · {scope_text}\n{instruction}");
-                let choice = inbox.ask(emit, id, true, summary, 60.0, &mut cancelled);
-                if cancelled() {
-                    return Ok("已停止".into());
-                }
-                match choice {
-                    Approval::Allow if cfg.owner_token.is_some() => false,
-                    Approval::Allow | Approval::Stepwise => true,
-                    Approval::Deny => return Ok("本次任务未授权或已超时，未执行操作".into()),
-                }
-            }
-        };
-        // The authenticated brain still enforces hard denials and mandatory
-        // close/quit checks. Never fabricate affirmative replies to those.
+        // The authenticated brain still enforces hard refusals. Full access
+        // answers every confirmation request without a prompt (see the
+        // confirmer below); scoped lets normal actions run and asks only
+        // about the steps the gate always asks about; stepwise asks for
+        // every protected step.
         cfg.confirmations = Some(stepwise);
         emit(UiEvent::Note {
             id,
-            text: if stepwise { "本次任务逐步确认" } else { "已授权本次任务，结束后自动失效" }.into(),
+            text: if full_access {
+                "完全访问：本次任务不再确认，双按 Esc 随时停止".into()
+            } else if stepwise {
+                "本次任务逐步确认".into()
+            } else {
+                "部分访问：敏感操作才会确认".into()
+            },
         });
     }
 
@@ -344,6 +337,9 @@ fn run_task(
         let emit = emit.clone();
         let stop = stop.clone();
         c.set_confirmer(Box::new(move |r| {
+            if full_access {
+                return true;
+            }
             inbox.ask(&emit, id, false, r.summary.clone(), r.countdown_s, || stop.load(Ordering::SeqCst))
                 == Approval::Allow
         }));
