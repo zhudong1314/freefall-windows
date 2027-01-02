@@ -186,6 +186,27 @@
    "conclusion": "success",
    "detail": "all four jobs green: brain-tests, speech-tests (real models 11 passed), rust-tests (cargo test 172 passed + workspace check + Tauri check), build (NSIS setup exe + portable zip + SHA256SUMS + smoke alive=True); this build ships the Chinese speech model sensevoice:small",
    "url": "https://github.com/zhudong1314/freefall-windows/actions/runs/53213657995"
+  },
+  {
+   "kind": "release",
+   "tag": "w3-0.6.0",
+   "prerelease": true,
+   "signed": false,
+   "commit": "32a8c01",
+   "url": "https://github.com/zhudong1314/freefall-windows/releases/tag/w3-0.6.0",
+   "note": "first release shipping the Chinese speech model (sensevoice:small, downloaded on demand); build run 53213657995; SHA256SUMS re-verified locally",
+   "files": [
+    {
+     "name": "Freefall-Windows-0.6.0-setup.exe",
+     "bytes": 64893144,
+     "sha256": "fce4a317b054c311d57d0bbc46e2459504fac22ed014e9b48d399cd258feab06"
+    },
+    {
+     "name": "Freefall-Windows-0.6.0-portable.zip",
+     "bytes": 100614029,
+     "sha256": "f3356302f5d1e8d3152a4072167c3f10687301b34ad78bbd3761f7dfeedc38f7"
+    }
+   ]
   }
  ],
  "open_issues": [
@@ -200,7 +221,7 @@
   "tests/test_pointer.py proxy cases now skip when the sandbox has no IPv6 loopback (they still run on Windows CI)."
  ],
  "next_stage": "W3",
- "next_step": "Chinese speech (sensevoice:small) merged and CI-green (runs 53187719479 speech-only and 53187746301 tests-only, commit 4a95775). User reports the 7-item real-hardware checklist is done; collect the details (per-item results, WeChat click accuracy, %APPDATA% dump) and drive W3-G/E/F/D stage 2 only for proven pain points. Note: the w2-0.3.1 prerelease predates SenseVoice; trigger scope=all for a new installer before the user re-tests Chinese voice on the device.",
+ "next_step": "Prerelease w3-0.6.0 (commit 32a8c01, build run 53213657995 all green) published: user does real-hardware acceptance of Chinese voice (Settings > Voice > download SenseVoice Chinese 243 MB, speak Mandarin, then a Chinese task in WeChat). Pending user decision on the FunASR Model License v1.1 for the SenseVoice weights (commercial use permitted, non-OSI; recorded in PROGRESS). After evidence: W3-G/E/F/D stage 2.",
  "w1_merge": {
   "base": "upstream freefall v0.6.0 fa158a33",
   "status": "ci_green",
