@@ -186,3 +186,33 @@ W1 明细与 8 文件理由见 `docs/handoff/W1.md`。
 | D8 | workflow 纯 ASCII | `gate.py` 无编码参数读 workflow，Windows 默认 cp1252 |
 | D9 | 交付通道用**预发布 Release**（`w2-0.3.1`），不只靠 artifact | artifact 14 天过期且需登录；Release 给用户一个可点的链接 |
 | D10 | 版本号统一 0.3.1（`pyproject` / `tauri.conf.json` / `src-tauri/Cargo.toml`） | 产物名与关于框一致 |
+
+
+## W4 真机复测反馈 + Skydive 式实时语音与纯黑灵动岛（2027-01-02，commit `cfeebee`）
+
+### 用户真机反馈（w4 / artifact `freefall-windows-21`，commit `048da67`）
+| 反馈 | 根因/证据 | 处理 |
+|---|---|---|
+| 语音不够好使 | `brain.log`：`sensevoice:small has no key, so push to talk is off` 后兜底 `SpeechOff` | `cli.py` 本地语音白名单漏 `sensevoice`，已补；`test_local_speech_needs_no_key` 参数化为 parakeet:v3 + sensevoice:small（用户要求不过严）。随包大脑实测 6 个本地 spec 均不再报缺 key |
+| 授权太烦 | 每次任务/每步确认 | 三档：`full` 完全访问 / `scoped` 部分访问（默认）/ `stepwise` 逐步确认；旧 ask/auto 归一化为 scoped；Drive/Background 不再弹任务级授权窗；full 在客户端 confirmer 直接放行；中/繁/英文案补齐（提交 `9b33040`） |
+| 灵动岛挡鼠标、不好看 | 460×84 窗口未穿透、玻璃胶囊 | 先改方案 2 可交互面板并加点击穿透（`track_island` 60ms 轮询 `GetCursorPos` + `island_hit` 矩形切换 `set_ignore_cursor_events`）；用户随后要求 Skydive 原版体验，改为纯黑 4 档形变灵动岛（见下） |
+
+### 本轮：Skydive 式实时语音 + 纯黑 4 档灵动岛（`cfeebee`）
+调研结论：上游 Freefall 0.6.0 自带全双工 Live 引擎（`src/freefall/live/`：Gemini Live / OpenAI Realtime / Qwen / fake，`LiveAgent` 已处理实时字幕、打断、工具调用、回声过滤；协议已有 live.start/stop/state/transcript/activity 与 MediaKind::VoiceOut），macOS 已接，Windows 未接。开源可缝合参考：Wind（`anshkumarjain2/skywindows-voice`，MIT，4 档纯黑岛+常驻 VAD）、earshot（`nirajkhetre/earshot`，MIT，实时字幕/打断/弹簧动效）、X-Whisper（MIT，Tauri 岛内流式字幕/波形）、floatingbar（MIT，Tauri 审批交互）；crest/Atoll-Island 为 GPL-3.0 仅参考不合并。
+
+- **大脑**：新增 `src/freefall/live/local.py`（`LocalListener`）：`live.start {provider:"local"}` 时用 EnergyVAD 对实时麦克风流分段，说话中每 0.7s 推 `live.transcript` partial，结束推 final 并交 `Session.local_utterance`；任务运行中说话先 `stop(reason="User input interrupted the task")` 再执行新话；`live.stop` 关闭本地监听并广播 `live.state on=false provider=local`；与云端 Live 互斥。音频不出本机，不需要 key。
+- **打断后接着做**：`Session.stop()` 记住被打断任务的标题（`resume_title`）；下一条用户请求若是「继续/接着/continue/go on/resume…」（`is_resume`，含语音、输入框、按住说话），`start(resume=True)` 以原任务继续，其他新请求会清掉它。云端 Live 由模型上下文自然续做。
+- **Rust 协议/核心**：客户端协议新增 `LiveStart/LiveState/LiveTranscript/LiveActivity/Speaker` 与 BrainEvent 解析；`Client::start_live/stop_live/interrupt`；`set_voice_handler` 把 VoiceOut 帧交给播放器；live 会话在 session.create 里声明 `live` + `voice.out` 能力。
+- **Windows Tauri**：新增 `live.rs` 实时会话线程（cpal 常驻麦克风推流 + 麦克风 RMS 电平、扬声器 `Player` 24k 重采样播放/打断 flush、1s 截屏、复用确认窗与操作浮层、Esc 双按结束）；`voice.rs` 新增 `Player`；设置新增 `realtime`（off/local/Gemini Live 1/4/Duplex/OpenAI Realtime，默认 local）与 `realtime_speak`；命令 `realtime_toggle/stop/status`；`stop_task` 在实时中改为打断当前动作保留聆听；主面板新增「实时语音」按钮、实时字幕/状态行；设置→语音新增实时语音卡片与对应 Key 输入槽（Gemini/OpenAI Key 仍存 Windows 凭据管理器）。
+- **灵动岛重写**（`island.html/css/js`，纯黑 4 档）：tier-1 收起黑胶囊（132×34）→ tier-2 实时/任务胶囊（声波随真实麦克风/语音电平跳动、实时字幕、计时、停止）→ tier-3 确认/状态胶囊（允许/拒绝直接上岛）→ tier-4 悬停展开控制卡（双方实时字幕、实时开关、输入任务、打开主面板、停止、回中/拖动）；非胶囊/面板区域点击穿透；窗口 440×320 容纳展开卡；繁中/英文案同步。
+- **本地验证**：
+  - `cargo check --manifest-path clients/windows-app/src-tauri/Cargo.toml` 通过（无警告）；
+  - `cargo test --manifest-path clients/windows-app/src-tauri/Cargo.toml --lib` → **23 passed**（含新 `realtime_mode_defaults_to_local_and_keeps_known_specs`）；
+  - `cargo test -p freefall-protocol -p freefall-windows --manifest-path clients/Cargo.toml` → 全过；
+  - 注：`clients/core/tests/ui_hooks.rs::the_owner_proof_goes_in_session_create_only_when_set` 在基线 `a99089b` 上同样失败（测试自身未带 owner proof），CI 只跑 `cargo test -p freefall-windows` 不跑该测试，本轮未动它；
+  - Python：`tests/test_live_local.py` 7 条用随包大脑 + 注入补丁模块跑通（partial/final 回调、关闭结束活动、停止/打断/继续/停止词、local live.state 开关）；`node --check` 全部前端脚本通过；
+  - 灵动岛用 Edge 无头浏览器 + mock Tauri 驱动验证：4 档切换、实时字幕、确认按钮调用 `answer_confirm`、展开卡、打断状态、zh-TW 本地化、点击矩形上报均正常，并截图检查视觉。
+- **CI**：
+  - run **53260115876**（`0a5ab19`，scope=all）：四 job 全绿，产物 artifact `freefall-windows-24`（264 MB，含 setup exe + 便携 zip + SHA256SUMS）。
+  - run **53273056033**（`cfeebee`，scope=all）：rust-tests ✅、speech-tests ✅、build ✅，**brain-tests ❌ 17 failed / 17813 passed / 248 skipped**（54m13s）。根因：新增的本地监听器占用 `Session.local`，而它原本表示「无 WebSocket 本地会话」布尔标志（`self.local = ws is None`，多处 `if self.local:` 与测试 `s.local = False`）。结果 `live_start`/`live_stop` 把布尔值当监听器，额外发 `live.state`、`act` 被取消；`__new__` 构造的测试 Session 访问 `self.local` 报 AttributeError；`self.local=None` 让 7 条 app_notes 与 observe/fallback/run_task 走错分支。17 条失败（7 app_notes + 6 live + first_audio + observe + fallback + run_task）全部由此引起。
+  - **修复提交 `d467729`**：本地监听器改名 `self.local_listener`（`Session` 类体加默认 `local_listener = None`、`resume_title = None` 兼容 `__new__` 测试对象），`__init__`/`media`/`live_start`/`local_live_start`/`live_stop` 等全部改用新属性；`self.local` 保持原语义；`tests/test_live_local.py` 适配并新增 `test_local_live_start_and_stop_report_live_state`（断言 `brain.local is False` 不被改写）；`live.rs` 为 `Commands`/`TaskUpdated` 上报 agent 活动。本地验证：`tests/test_live_local.py` 7/7 通过；`tests/test_live.py` 6 条原失败用例（agent e2e、act 拒绝、protocol events、act blocks、batch holds、target lookup）全部通过；`Session.local is True`、`run_task` 模式校验、`__new__` 会话默认值检查通过；`py_compile` 通过。修复后 CI 待重跑。
